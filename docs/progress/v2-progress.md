@@ -22,3 +22,14 @@ the phase.
 - Auto-resume scheduled in the Claude session (07:25, then 02/07/12/17/22:25). Session-only: it stops if the Claude
   window is closed.
 - **Next:** `/team-review` of the design, then `writing-plans`, then P10-21.
+
+### 2026-12-09 07:40 (auto-resume)
+
+- Design review (lean: Engineer, QA, UI/UX at Light) done and applied as "Review changes" R1–R13 in the design, plus
+  QA's acceptance criteria AC1–AC10. Key changes: the Boss lives outside `sim.chars`; walk mode is `G` (B = bubbles);
+  one input router with Esc closing one layer per press; P10-24 split (router = new P10-26).
+- `assets-incoming/README.md` fixed (the pack is `.gltf` + `.bin` + PNG); raw packs are git-ignored (127 MB), only the
+  license text is tracked.
+- Wave 1 plan: `docs/superpowers/plans/2026-12-09-v2-wave-1.md` (P10-21, P10-22, P10-23, P10-01). Plan review gate
+  skipped (lean mode).
+- **Next:** build wave 1 with senior-engineer agents (Tasks 1→2→3 in one agent; Task 4, the human spike, in parallel).

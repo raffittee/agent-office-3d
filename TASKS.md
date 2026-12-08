@@ -749,8 +749,11 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   rooms instead.
 - [ ] **P10-17 Walk mode** (M, in v0.2 scope, after P10-26) — opt-in click-to-walk (`G`, HUD button; `Esc` or 60 s idle hands back
   to the director). No WASD, no perspective follow-cam.
-- [ ] **P10-21 Housekeeping for v2** (S) — `assets-incoming/README.md` describes the real pack (`.gltf` + `.bin` +
-  PNG), the asset pipeline reads `.gltf` folders, TASKS re-sliced.
+- [x] **P10-21 Housekeeping for v2** (S) — `assets-incoming/README.md` describes the real pack (`.gltf` + `.bin` +
+  PNG), the asset pipeline reads `.gltf` folders, TASKS re-sliced — done: local sources `ubc-male`, `ubc-female`,
+  `ubc-hair` in `scripts/assets/sources.ts` pin every file each `.gltf` references (SHA-256), `verifyLocal` in
+  `scripts/assets/fetch.ts` names the missing or altered file, `assets:fetch` verifies them in place (tests in
+  `test/assets.test.ts`).
 - [ ] **P10-22 Spike: Boss occlusion** (S) — a capsule Boss in the boss area and errand paths; can it hide a waiting
   marker at any theme, hour or rotation? `docs/spikes/boss-occlusion.md`.
 - [ ] **P10-23 The Boss actor, static** (M) — `sim.boss`, outside `sim.chars` (design R1); the Boss sits

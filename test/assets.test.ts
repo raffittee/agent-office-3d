@@ -1,11 +1,14 @@
 // The asset pipeline (P3-01): its transforms on synthetic models, and the checks over committed assets (every file
 // listed in ASSETS.md, characters within the ADR 0004 budget).
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Document, type Node } from '@gltf-transform/core';
 import { describe, expect, it } from 'vitest';
 import { listAssetFiles, listedFiles, summariseGlb } from '../scripts/assets/check';
+import { sha256, sourcePath, verifyLocal } from '../scripts/assets/fetch';
+import { isLocal, type LocalSource, SOURCES } from '../scripts/assets/sources';
 import { bakeSlots, budgetOf, checkCharacterBudget, mergeSkinned, rigidToSkinned, trimJoints } from '../scripts/assets/pipeline';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
@@ -107,6 +110,100 @@ describe('asset pipeline', () => {
 
   it('flags a character over budget', () => {
     expect(checkCharacterBudget({ triangles: 20_000, joints: 53, materials: 2, primitives: 14, textures: 0, animations: [] })).toHaveLength(4);
+  });
+});
+
+describe('local asset sources (P10-21)', () => {
+  /** A temp "pack" with two files, and a source whose pins match them. */
+  function makePack(): { dir: string; src: LocalSource; cleanup(): void } {
+    const dir = mkdtempSync(join(tmpdir(), 'ao-local-src-'));
+    const files: Record<string, string> = {};
+    for (const [rel, text] of [
+      ['Pack/Body.gltf', '{"buffers":[{"uri":"Body.bin"}]}'],
+      ['Pack/Body.bin', 'binary'],
+    ] as const) {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
+      files[rel.slice('Pack/'.length)] = sha256(new TextEncoder().encode(text));
+    }
+    const src: LocalSource = { id: 'test-pack', local: 'Pack', files, entry: 'Body.gltf', author: 'Test', license: 'CC0-1.0' };
+    return { dir, src, cleanup: () => rmSync(dir, { recursive: true, force: true }) };
+  }
+
+  it('verifies a folder whose files match the pins', () => {
+    const { dir, src, cleanup } = makePack();
+    try {
+      expect(() => verifyLocal(src, dir)).not.toThrow();
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('names the file when one is missing', () => {
+    const { dir, src, cleanup } = makePack();
+    try {
+      rmSync(join(dir, 'Pack/Body.bin'));
+      expect(() => verifyLocal(src, dir)).toThrow(/test-pack: missing .*Body\.bin/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('names the whole folder when the pack is not there', () => {
+    const { dir, src, cleanup } = makePack();
+    try {
+      rmSync(join(dir, 'Pack'), { recursive: true });
+      expect(() => verifyLocal(src, dir)).toThrow(/test-pack: missing .*Pack/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it("names the file when a byte changed (its hash doesn't match)", () => {
+    const { dir, src, cleanup } = makePack();
+    try {
+      writeFileSync(join(dir, 'Pack/Body.bin'), 'binarY');
+      expect(() => verifyLocal(src, dir)).toThrow(/test-pack: SHA-256 .* doesn't match .*Body\.bin/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('refuses a pinned path that escapes the pack folder', () => {
+    const { dir, src, cleanup } = makePack();
+    try {
+      expect(() => verifyLocal({ ...src, files: { '../outside.txt': 'x' } }, dir)).toThrow(/outside/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  it('has the three Quaternius sources, each pinning its entry', () => {
+    const locals = SOURCES.filter(isLocal);
+    expect(locals.map((s) => s.id).sort()).toEqual(['ubc-female', 'ubc-hair', 'ubc-male']);
+    for (const s of locals) {
+      expect(s.files[s.entry], s.id).toMatch(/^[0-9a-f]{64}$/);
+      for (const h of Object.values(s.files)) expect(h).toMatch(/^[0-9a-f]{64}$/);
+    }
+    expect(sourcePath('ubc-male')).toMatch(/Superhero_Male_FullBody\.gltf$/);
+    expect(sourcePath('ubc-female')).toMatch(/Superhero_Female_FullBody\.gltf$/);
+    expect(sourcePath('ubc-hair')).toMatch(/Hair_SimpleParted\.gltf$/);
+  });
+
+  it('pins every buffer and image a pinned .gltf references, unless the pack itself lacks it', () => {
+    for (const s of SOURCES.filter(isLocal)) {
+      const base = join(root, s.local);
+      if (!existsSync(base)) continue; // the pack is git-ignored; this runs only where it was unzipped
+      for (const rel of Object.keys(s.files).filter((f) => f.endsWith('.gltf'))) {
+        const json = JSON.parse(readFileSync(join(base, rel), 'utf8')) as { buffers?: { uri?: string }[]; images?: { uri?: string }[] };
+        const dir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/') + 1) : '';
+        for (const uri of [...(json.buffers ?? []), ...(json.images ?? [])].map((x) => x.uri).filter((u): u is string => !!u)) {
+          const ref = dir + decodeURIComponent(uri);
+          if (existsSync(join(base, ref))) expect(s.files, `${s.id}: ${rel} → ${ref}`).toHaveProperty([ref]);
+        }
+      }
+      expect(() => verifyLocal(s), s.id).not.toThrow();
+    }
   });
 });
 

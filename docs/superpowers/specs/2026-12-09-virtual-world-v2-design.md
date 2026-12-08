@@ -75,7 +75,7 @@ only if the spike looks samey.
 
 ### 1. Actors and commands (`client/src/core/`)
 
-- Sim characters gain `actor: 'agent' | 'boss'`. Agent code paths ignore `boss` actors: the honesty test enforces this.
+- The Boss is **not** in `sim.chars`: it is a separate `sim.boss` with its own step runner (see Review changes, R1).
 - `core/boss/commands.ts`: `type PlayerCommand = { kind: 'go'; tile } | { kind: 'visit'; agentId } |
   { kind: 'return' } | { kind: 'walk-mode'; on: boolean }`. A pure `dispatch(sim, cmd)` is the only way the player moves
   the Boss.
@@ -108,7 +108,7 @@ only if the spike looks samey.
   call the same endpoints as today, and a click never acts on its own.
 - **Input router:** one router sends each input to the first layer that wants it, in the order UI > modal > walk >
   camera. The camera keys (WASD/Q/E/F) stay the camera's.
-- **Walk mode:** toggled with `B` and a HUD button **(our call)**. A click on the ground sends `go` and shows a tile
+- **Walk mode:** toggled with `G` ("go"; `B` already cycles chat bubbles) and a HUD button **(our call)**. A click on the ground sends `go` and shows a tile
   marker.
 
 ### 4. Look (`client/src/ui/tokens.ts`, `styles.css`, `render3d/`)
@@ -170,3 +170,71 @@ while the owner checks slice 1.
 - The card anchoring math.
 - The director's cooldown constants, within the cap above.
 - The exact HUD layout, within the slice 7 rules.
+
+## Review changes (design review, 2026-12-09)
+
+Engineer, QA and UI/UX reviewed at Light depth (lean; PM and Architect lenses ran in the overview). Applied as the
+team recommended; where this section and the text above differ, this section wins.
+
+- **R1 Boss outside `sim.chars`.** `Character.info: AgentInfo` is required, and `applySnapshot`, `occupants`/
+  `physicallyInside` (lights), `busyTiles`, `social.ts`, the elevator and render3d `pick`/sound cues/screens all loop
+  over `chars`. So the Boss is a separate `sim.boss: BossActor` with its own step runner that shares the path finder
+  and spots but: reserves no shared spot (the boss desk/chair belong to it alone), never rides the elevator (it fades
+  in and out at the boss area), is ignored by social, avoidance, occupancy and light logic, and is never returned by
+  agent picking. Make `rng` required in `spots.ts` (no `Math.random` fallback) so the honesty run is deterministic.
+- **R2 Honesty comparison.** Same seeded snapshot script, 2 simulated hours, with and without the Boss: per tick, every
+  agent's status, seat id, pose and errand queue must be equal; positions must be equal too (the Boss blocks no tile).
+- **R3 Boss area.** Carve the boss office out of an existing core area (reception or lounge) rather than widening the
+  core (`CORE_COLS` stays 2, so rooms, layout tests and golden shots don't shift). Decided and documented in P10-22.
+- **R4 Input router (P10-26).** Replaces the global keydown switch in `ui/index.ts` and its synthetic re-dispatch to
+  the camera; keeps the typing-target check (adds `contenteditable`); matches keys case-insensitively; calls
+  `stopPropagation`. Layers: UI/dialog > card > walk > selection > camera. **Esc closes exactly one layer per press**
+  in that order. Camera keys (WASD/Q/E/F) stay the camera's; `B` stays bubbles; walk mode is `G`; `N` = next agent
+  that needs you; `L` toggles the sidebar.
+- **R5 Anchored card.** The one existing request card (`ui/requests.ts`) is moved next to the agent, never cloned (no
+  double submit). It is a non-modal `role="dialog"`, takes focus on open, returns focus on close, and is announced.
+  Off-screen agent: pin to the nearest edge with an arrow and a "Center camera" button; re-project every frame and clamp
+  to the viewport; one anchored card at a time (a second click swaps it). **Stale** = the request id is missing from the
+  snapshot, or the agent is no longer `waiting`: the card closes and an announcement says why. The open/close logic is a
+  pure model tested in Vitest (node env, like `ui/requests.test.ts`); the DOM path is covered by a Playwright check.
+  The Requests panel stays the main keyboard path.
+- **R6 Walk mode** shows its state: HUD button `aria-pressed`, a cursor change, a quiet toast when the 60 s timeout
+  hands control back.
+- **R7 Marker visibility.** Status markers render with `depthTest: false` and the top `renderOrder` (unit-tested), so
+  nothing can cover them; `shot.mjs` gets a probe through a debug hook (`window.__office.markerRects()`) on the modern
+  theme × 08:00/13:30/18:30/22:30 × 2 rotations (8 shots).
+- **R8 Director.** The cap is ≤ 6 errands in any **rolling** 60-minute window. "Confirmed" = an HTTP 2xx from the
+  existing action endpoint (injected as an event in tests); a rejected action queues nothing. Replay input: the seeded
+  demo simulator through the soak clock, 24 simulated hours.
+- **R9 Classification test.** Each snapshot interface gets a `satisfies Record<keyof X, FieldClass>` table, plus a
+  recursive walk over a fully populated demo snapshot that fails on any key without a class.
+- **R10 `/api/profile`.** A plain route (not an interactive-only action), under the existing guard; JSON only, 4 KB
+  cap, validated, written atomically (temp file + rename); Docker and the desktop app need a writable data dir.
+- **R11 Tokens.** One source: `tokens.ts` holds the values and writes the CSS custom properties at startup. A test
+  checks WCAG AA contrast for text pairs in both palettes. The "needs you" hue is reserved in UI chips as well as 3D
+  markers.
+- **R12 Pipeline (P10-21/P10-01).** `NodeIO` already reads `.gltf` + `.bin`; `@gltf-transform/functions` and
+  `meshoptimizer` are already dependencies, so decimate with `simplify()` + `MeshoptSimplifier`. Add a local-folder
+  source (`assets-incoming/…`) with a pinned SHA-256 per file next to the URL sources in `fetch.ts`. Hairstyles are
+  separate meshes: attach to the head bone and merge so a character stays one draw call. Check the rig against the
+  ≤ 25-joint budget (drop fingers) and the animation library's bone names against the "Godot - UE" skeleton. Baking
+  textures into palette regions is new and is the spike's main proof; P10-07 grows to L if it needs UV sampling.
+- **R13 Slices.** P10-22 (with R3) and P10-23 run alongside P10-01: they are the structural risk and don't need humans.
+  P10-24 splits: **P10-24** = picking + anchored card + `N`; **P10-26** = input router + `PlayerCommand`; walk mode
+  stays P10-17 on top of P10-26.
+
+### Acceptance criteria (QA)
+
+- AC1 Same seeded script, 2 h with and without the Boss → every agent's status, seat, pose, errand sequence and position
+  equal at every tick.
+- AC2 Every template → exactly one `boss_desk` and one `boss_chair`; `templates.test.ts` parity holds.
+- AC3 Boss present → no Boss entry or count in sidebar, HUD counts, widget, `/api/*`, `OfficeSnapshot`.
+- AC4 Invalid, oversized or cross-origin `PUT /api/profile` → 4xx and `profile.json` unchanged; a valid one never
+  stores an email as `ownerId`.
+- AC5 Clicking a waiting agent in 3D → the card shows the same request id as the panel; nothing resolves without a
+  button press.
+- AC6 Request resolved elsewhere or gone from the snapshot → the open card closes within one snapshot.
+- AC7 Focus in a text input or modal → WASD, `G`, `N` go only to the top layer.
+- AC8 Walk mode + 60 s without input, or `Esc` → control returns to the director.
+- AC9 24 h replay → ≤ 6 errands in any rolling 60 min, none triggered by `turn.start`.
+- AC10 An owner action the server rejected → no visit errand queued.

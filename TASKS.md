@@ -693,8 +693,11 @@ real agent folders.
 
 ## Phase 10: Look & feel, human agents, the Boss
 
-Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md), **waiting for your answers to its
-open questions and your go-ahead**. The plan has the decisions, the Boss's behavior rules and the details per task.
+Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md). **Re-sliced on 2026-12-09 for v2
+(v0.2)** by [the v2 overview](docs/overview/2026-12-09-virtual-world-v2-overview.md) and
+[design](docs/superpowers/specs/2026-12-09-virtual-world-v2-design.md): the design wins where they differ. Slice order:
+P10-21 → P10-01/22 → P10-02 → P10-07..09 → P10-23/12/13 → P10-24/17 → P10-14..16 → P10-11 → P10-25/18. Moved after
+v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress/v2-progress.md).
 
 - [ ] **P10-01 Spike: the human pack** (M) — Universal Base Characters + Universal Animation Library: bones, clips,
   triangles, 30 in the renderer; `docs/spikes/humans.md`, ADR 0008 (supersedes ADR 0005). Needs the download.
@@ -719,15 +722,17 @@ open questions and your go-ahead**. The plan has the decisions, the Boss's behav
   textures (no texture source reachable from here). Known: plaque text is small at the full overview zoom; an open door
   leaf can clip a character standing at the jamb.
 - [ ] **P10-07 Human character build** (M) — pipeline entry, profile, palette slots, LOD, budget tests.
-- [ ] **P10-08 Appearance v2** (M) — seed → body, skin, hair, outfit, accessories; theme dress codes.
+- [ ] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
+  free pack has none).
 - [ ] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
 - [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`.
 - [ ] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip.
 - [ ] **P10-12 The Boss's office** (M) — `core:boss` area in every template, `boss_desk`/`boss_chair` kinds.
-- [ ] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved
-  locally, never from account data.
-- [ ] **P10-14 The Boss director** (L) — pure `client/src/core/boss/director.ts`: errands from snapshot changes,
-  queue and cooldown, cosmetic reactions only.
+- [ ] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
+  the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
+- [ ] **P10-14 The Boss director** (M, trimmed in v2) — pure `client/src/core/boss/director.ts`: arrive, visit after
+  a confirmed owner action, neutral check-ins past waiting agents, coffee, leave; queue, cooldown, ≤ 6 errands per hour.
+  No "idle → working means you prompted" trigger.
 - [ ] **P10-15 Presence** (S) — page visibility and input; desktop idle time through the preload.
 - [ ] **P10-16 Interactive tie-in** (S) — approving, answering and messaging send the Boss to the agent.
 - [x] **P10-19 Day/night rework** (M, after P10-03) — done: `lightLevelsAt` with tested brightness floors
@@ -742,7 +747,20 @@ open questions and your go-ahead**. The plan has the decisions, the Boss's behav
   `scene.ts` (`sunPosition`, about 55° at noon so shadows are long enough to see). Sunlight patches are not drawn: the
   windows are on the far walls and the sun shines from the camera's side, so the sun's real shadows give the light in
   rooms instead.
-- [ ] **P10-17 (stretch) Drive the Boss** — click to walk, follow-cam.
+- [ ] **P10-17 Walk mode** (M, in v0.2 scope) — opt-in click-to-walk (`B`, HUD button; `Esc` or 60 s idle hands back
+  to the director). No WASD, no perspective follow-cam.
+- [ ] **P10-21 Housekeeping for v2** (S) — `assets-incoming/README.md` describes the real pack (`.gltf` + `.bin` +
+  PNG), the asset pipeline reads `.gltf` folders, TASKS re-sliced.
+- [ ] **P10-22 Spike: Boss occlusion** (S) — a capsule Boss in the boss area and errand paths; can it hide a waiting
+  marker at any theme, hour or rotation? `docs/spikes/boss-occlusion.md`.
+- [ ] **P10-23 Actor refactor and the static Boss** (M) — sim characters get `actor: 'agent' | 'boss'`; the Boss sits
+  at the boss desk; honesty test (agents identical with and without the Boss); the Boss absent from lists, counts,
+  widget and snapshot.
+- [ ] **P10-24 Interaction layer** (M) — `render3d/pick.ts` (ray → ground → tile), `core/input/interactables.ts`,
+  `PlayerCommand` + `dispatch`, one input router (UI > modal > walk > camera), request cards anchored to the agent,
+  `N` = next agent that needs you; action-safety tests.
+- [ ] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
+  seams), Settings → Privacy → Reset local data, "Hide project names".
 - [ ] **P10-18 Performance and close** (M) — `docs/perf.md` per tier, soak, screenshots, CHANGELOG, ASSETS, ADRs.
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes

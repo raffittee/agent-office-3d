@@ -489,3 +489,19 @@ Update this table as commands land. *(planned)* marks the ones that don't exist 
   [ADR 0007](docs/adr/0007-desktop-app.md) and [docs/plans/desktop-widget.md](docs/plans/desktop-widget.md).
 
 ADRs are listed in [docs/adr/README.md](docs/adr/README.md).
+
+## Senior team workflow
+
+This project has a virtual senior team of subagents: `senior-pm`, `senior-architect`, `senior-engineer`, `senior-uiux-frontend`, `senior-qa`.
+The team **scales automatically** by project tier (T1 personal → T3 business-grade) and change size (XS → L). The rules are in `.claude/team/scaling-rules.md`, the settings in `.claude/team-profile.md` (default mode: **auto**), and usage estimates in `.claude/team/cost-estimates.md`.
+
+Use the team with Superpowers like this:
+
+1. **Overview.** When I want to brainstorm a new project or an M/L feature, run `/team-brainstorm` FIRST. Product, architecture, data, UX/design, engineering and quality each give their perspective in parallel, and the result is saved as an overview in `docs/overview/`. For XS/S changes, skip it and go straight to `superpowers:brainstorming`.
+2. **Brainstorm.** After I've decided on the overview, continue with `superpowers:brainstorming`, using the overview as its starting context. Ask only about what is still open, and don't re-ask what the overview covered.
+3. **Design gate.** After the design doc is written and BEFORE invoking `superpowers:writing-plans`, run `/team-review` on the design doc. It decides which roles are needed, shows the estimated usage, and waits for my decisions. This project rule takes precedence over the brainstorming skill's "invoke writing-plans next" step. If `/team-review` decides no review is needed (e.g. XS, or mode off), continue straight away.
+4. **Plan gate.** After `writing-plans`, run `/team-review` on the plan. It skips itself automatically when the scaling rules say a plan review isn't needed.
+5. **Build.** When executing the plan, dispatch `senior-engineer` (IMPLEMENT mode) for backend/core tasks and `senior-uiux-frontend` (IMPLEMENT mode) for UI tasks, passing the project's depth.
+6. **Verify.** Before merging or calling the work done, run `/team-verify`.
+
+Never dispatch the team without first showing the sizing block (roles or lenses, depth, skipped ones, estimated usage).

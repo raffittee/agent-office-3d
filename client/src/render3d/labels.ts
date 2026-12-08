@@ -1,6 +1,7 @@
 // What each character's label shows (P2-08), decided purely from sim state and options so it can be tested:
 // the name tag, the bubble (activity, "needs you", job timer, delivery) and an icon. overlay.ts draws the result.
 import { t } from '../../../shared/i18n';
+import { BOSS_ID } from '../core/boss/ids';
 import type { Character } from '../core/sim/character';
 import { formatShellAge, hourglassIcon, shellBubbleAlpha } from '../core/sim/shell';
 import type { WorldOptions } from '../core/options';
@@ -36,6 +37,12 @@ export const ICON_EMOJI: Record<IconName, string> = {
 /** A recent activity change stays visible this long in "important" mode. */
 export const RECENT_MS = 6_000;
 
+/**
+ * The Boss's label priority (P10-22): below every agent's bubble, a waiting agent's alert (50+) and room names (8), so
+ * decluttering can never drop a "needs you" marker in favor of the Boss. See docs/spikes/boss-occlusion.md.
+ */
+export const BOSS_LABEL_PRIORITY = 1;
+
 export type BubbleKind = 'activity' | 'alert' | 'shell' | 'deliver';
 
 export interface LabelView {
@@ -51,7 +58,9 @@ export interface LabelView {
  */
 export function labelFor(ch: Character, now: number, opts: WorldOptions, selected: boolean, zoomPx: number): LabelView {
   const a = ch.info;
-  const waiting = ch.mode === 'wait';
+  const boss = ch.id === BOSS_ID;
+  // the Boss never asks for anything: no alert, whatever its mode
+  const waiting = ch.mode === 'wait' && !boss;
   const far = zoomPx < 9;
   const mid = zoomPx < 16;
   let bubble: LabelView['bubble'] = null;
@@ -73,7 +82,9 @@ export function labelFor(ch: Character, now: number, opts: WorldOptions, selecte
   if (bubble && mid && bubble.kind === 'activity' && !selected) bubble = null;
   const showName = selected || (opts.showNames && !far);
   const icon = ch.icon && now < ch.iconUntil ? ICON_EMOJI[ch.icon] : ch.chatEmoji && now < ch.chatUntil ? ch.chatEmoji : null;
-  const priority = (selected ? 100 : 0) + (waiting ? 50 : 0) + (bubble?.kind === 'deliver' ? 30 : 0) + (bubble ? 10 : 0) + (a.kind === 'main' ? 2 : 0);
+  const priority = boss
+    ? BOSS_LABEL_PRIORITY
+    : (selected ? 100 : 0) + (waiting ? 50 : 0) + (bubble?.kind === 'deliver' ? 30 : 0) + (bubble ? 10 : 0) + (a.kind === 'main' ? 2 : 0);
   return { name: showName ? a.name : null, bubble, icon: far && !selected ? null : icon, priority };
 }
 

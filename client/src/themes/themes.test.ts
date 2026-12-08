@@ -108,6 +108,22 @@ describe('kit styles', () => {
     expect(furnitureParts('office_chair', 'blue', ind.kit).find((p) => p.role === 'seat')!.color).toBe('#5a3e2b');
   });
 
+  it("the boss desk takes the theme's top color, the boss chair its palette accent; a pack's own colors win", () => {
+    const ind = byId('industrial');
+    const top = furnitureParts('boss_desk', undefined, ind.kit).filter((p) => p.role === 'top');
+    expect(top.length).toBeGreaterThan(0);
+    expect(top.every((p) => p.color === '#a77b4f')).toBe(true);
+    // 1.5× a desk: the boss desk is three tiles wide
+    expect(Math.max(...furnitureParts('boss_desk').map((p) => p.x1))).toBeGreaterThan(2 * TILE_M);
+    for (const look of looks) {
+      const seat = furnitureParts('boss_chair', undefined, look.kit).filter((p) => p.role === 'seat');
+      expect(seat.length, look.id).toBeGreaterThan(0);
+      expect(seat.every((p) => p.color === look.pack.palette.accent), look.id).toBe(true);
+    }
+    const own = resolveLook({ ...(industrialJson as unknown as ThemePack), furniture: { boss_chair: { colors: { seat: '#010203' } } } });
+    expect(furnitureParts('boss_chair', undefined, own.kit).filter((p) => p.role === 'seat').every((p) => p.color === '#010203')).toBe(true);
+  });
+
   it('procedural alternatives apply only to kinds they fit, and desks keep their monitor', () => {
     const style = (look: string) => ({ color: () => undefined, procedural: () => look as never });
     for (const look of ['trestle', 'cubicle', 'pallet']) {

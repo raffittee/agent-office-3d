@@ -37,6 +37,7 @@ export const CEILING_Y = 1.9;
 const TABLE_TOP: Partial<Record<FurnitureKind, number>> = {
   desk: 0.755,
   desk_back: 0.755,
+  boss_desk: 0.755,
   meeting_table: 0.755,
   cafe_table: 0.755,
   coffee_table: 0.405,

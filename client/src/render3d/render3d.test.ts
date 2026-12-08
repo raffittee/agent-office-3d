@@ -7,7 +7,8 @@ import { FURNITURE, FURNITURE_KINDS, TILE } from '../core/vocab';
 import { buildScale, cutKey, farSides, roomBrightness } from './building';
 import { frameBounds, viewAxes, ZOOM_MAX, ZOOM_MIN } from './camera';
 import { furnitureParts, wallItemShape } from './kit';
-import { declutter, labelFor } from './labels';
+import { BOSS_ID } from '../core/boss/ids';
+import { BOSS_LABEL_PRIORITY, declutter, labelFor } from './labels';
 import { dirYaw, isSeatedPose, lookColors, poseRig, SEAT_Y, HIP_Y, turnTowards } from './pose';
 import { cappedDpr } from './scene';
 import { TILE_M, UNIT_M } from './units';
@@ -222,6 +223,28 @@ describe('labels', () => {
       { id: 'apart', rect: { x: 200, y: 0, w: 50, h: 20 }, priority: 0 },
     ]);
     expect([...kept].sort()).toEqual(['apart', 'high']);
+  });
+
+  it("the Boss's label never shows an alert and always loses to a waiting agent's", () => {
+    const boss = ch({ id: BOSS_ID, name: 'Boss', kind: 'main', status: 'waiting', waitingFor: 'nothing' });
+    boss.mode = 'wait';
+    for (const zoom of [4, 12, 30]) {
+      for (const selected of [false, true]) {
+        const l = labelFor(boss, T0, { ...opts, bubbles: 'all' }, selected, zoom);
+        expect(l.bubble?.kind).not.toBe('alert');
+        expect(l.priority).toBe(BOSS_LABEL_PRIORITY);
+      }
+    }
+    const waiting = labelFor(ch({ id: 'w', status: 'waiting', waitingFor: 'approve' }), T0, opts, false, 30);
+    expect(BOSS_LABEL_PRIORITY).toBeLessThan(waiting.priority);
+    // overlapping rects: the waiting agent's bubble stays, whatever the order they come in
+    const rect = { x: 0, y: 0, w: 80, h: 40 };
+    const items = [
+      { id: BOSS_ID, rect, priority: labelFor(boss, T0, opts, false, 30).priority },
+      { id: 'w', rect: { ...rect, x: 10 }, priority: waiting.priority },
+    ];
+    expect([...declutter(items)]).toEqual(['w']);
+    expect([...declutter([...items].reverse())]).toEqual(['w']);
   });
 });
 

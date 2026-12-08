@@ -754,8 +754,11 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   `ubc-hair` in `scripts/assets/sources.ts` pin every file each `.gltf` references (SHA-256), `verifyLocal` in
   `scripts/assets/fetch.ts` names the missing or altered file, `assets:fetch` verifies them in place (tests in
   `test/assets.test.ts`).
-- [ ] **P10-22 Spike: Boss occlusion** (S) — a capsule Boss in the boss area and errand paths; can it hide a waiting
-  marker at any theme, hour or rotation? `docs/spikes/boss-occlusion.md`.
+- [x] **P10-22 Spike: Boss occlusion** (S) — a capsule Boss in the boss area and errand paths; can it hide a waiting
+  marker at any theme, hour or rotation? `docs/spikes/boss-occlusion.md`. — done: no; markers are DOM labels above
+  the canvas (`test/markers.test.ts`), and the Boss's label has the lowest declutter priority and never an alert
+  (`render3d/labels.ts`); the boss corner (`boss_desk`, `boss_chair`, one `'boss'` spot) replaces the reception's
+  east armchair corner (`BOSS_AREA_ID`, `core/layout/core.ts`), with kit fallbacks; `findFreeGroup` needs its `rng`.
 - [ ] **P10-23 The Boss actor, static** (M) — `sim.boss`, outside `sim.chars` (design R1); the Boss sits
   at the boss desk; honesty test (agents identical with and without the Boss); the Boss absent from lists, counts,
   widget and snapshot.

@@ -95,7 +95,9 @@ near 2.
 
 Furniture is keyed by **semantic kind**: `desk`, `desk_back`, `office_chair`, `office_chair_front`, `meeting_table`,
 `stool`, `sofa`, `armchair`, `coffee_machine`, `water_cooler`, `bookshelf`, `plant_tall` and so on. The preview page
-labels every kind. For each kind you can do one of three things, from least to most work.
+labels every kind. The Boss's corner in the reception has its own two kinds: `boss_desk` (3 tiles wide; its top
+takes `kit.top`) and `boss_chair` (its `seat` takes the theme's `palette.accent` unless you set
+`furniture.boss_chair.colors.seat`). For each kind you can do one of three things, from least to most work.
 
 1. **Recolor it.** The built-in shapes (boxes, chamfered boxes, cylinders, domes; furniture kit v2) have *part
    roles*: `body`, `top` (desk and table tops), `frame` (legs and metal), `seat` (upholstery), `accent`,

@@ -74,6 +74,12 @@ interface Opts {
   rz?: number;
 }
 
+/**
+ * Kinds whose part of this role takes the theme's palette accent (unless the pack colors the kind itself), so the
+ * boss chair stands out in every theme (P10-22). themes/look.ts applies it.
+ */
+export const PALETTE_ACCENT_ROLE: Partial<Record<FurnitureKind, KitRole>> = { boss_chair: 'seat' };
+
 /** Details: small things whose color is theirs (keyboards, handles, books): themes leave them alone. */
 const D: Opts = { role: 'accent', fixed: true };
 
@@ -481,8 +487,11 @@ function upholstered(w: number, d: number, color: string, o: { seatY: number; ba
   return parts;
 }
 
-/** An office chair drawn for a sitter facing south: a four-armed base on casters, a gas lift, seat, backrest and arms. */
-function officeChair(w: number, d: number, color: string): Part[] {
+/**
+ * An office chair drawn for a sitter facing south: a four-armed base on casters, a gas lift, seat, backrest and arms.
+ * `backY` is the backrest's top (the boss chair's is taller).
+ */
+function officeChair(w: number, d: number, color: string, backY = 0.95): Part[] {
   const cx = w / 2;
   const cz = d / 2 + 0.02;
   const parts: Part[] = [
@@ -496,7 +505,7 @@ function officeChair(w: number, d: number, color: string): Part[] {
   parts.push(bv(0.06, 0.12, w - 0.06, d - 0.06, 0.39, 0.46, color, 0.025, { role: 'seat' }));
   // backrest on a short stem, at the north edge
   parts.push(b(cx - 0.03, 0.07, cx + 0.03, 0.12, 0.39, 0.6, DARK));
-  parts.push(bv(0.08, 0.03, w - 0.08, 0.1, 0.5, 0.95, color, 0.03, { role: 'seat', tone: 1.04 }));
+  parts.push(bv(0.08, 0.03, w - 0.08, 0.1, 0.5, backY, color, 0.03, { role: 'seat', tone: 1.04 }));
   // armrests
   for (const x of [0.04, w - 0.09]) {
     parts.push(b(x + 0.01, 0.25, x + 0.04, 0.29, 0.42, 0.6, DARK));
@@ -605,6 +614,15 @@ function defaultParts(kind: FurnitureKind, variant: string | undefined, w: numbe
     case 'office_chair_front': {
       const c = variantColor(CHAIR, variant, CHAIR.black!);
       return as('seat', facing(officeChair(w, d, c.color), kind === 'office_chair' ? 'up' : 'down', w, d), c.fixed);
+    }
+    // the Boss's corner (P10-22): a desk_back half as wide again, and a high-backed chair facing the camera. Themes
+    // recolor them by role (the desk's top takes the theme's top color; the chair's seat takes the palette accent,
+    // see PALETTE_ACCENT_ROLE) or replace them with models.
+    case 'boss_desk':
+      return flipZ(deskParts(w, d, variant, variantColor(WOOD, variant, WOOD.dark!)), d);
+    case 'boss_chair': {
+      const c = variantColor(CHAIR, variant, '#7a3b2e');
+      return as('seat', officeChair(w, d, c.color, 1.12), c.fixed);
     }
     case 'cafe_chair':
       return facing(cafeChair(w, d, '#a8784f'), variant ?? 'down', w, d).map((p) => ({ ...p, role: 'seat' as KitRole }));

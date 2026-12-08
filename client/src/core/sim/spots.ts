@@ -100,8 +100,11 @@ export class SpotRegistry {
     return cands[0]!.s;
   }
 
-  /** A completely free group (pair) of a kind: returns the group's spots. */
-  findFreeGroup(kind: SpotKind, opts: { rng?: () => number; filter?: (g: readonly SpotDef[]) => boolean } = {}): readonly SpotDef[] | null {
+  /**
+   * A completely free group (pair) of a kind: returns the group's spots. `rng` is required (no Math.random), so a
+   * seeded run is deterministic (the Boss honesty test, P10-22).
+   */
+  findFreeGroup(kind: SpotKind, opts: { rng: () => number; filter?: (g: readonly SpotDef[]) => boolean }): readonly SpotDef[] | null {
     const groups: (readonly SpotDef[])[] = [];
     const seen = new Set<string>();
     for (const s of this.byKind.get(kind) ?? []) {
@@ -113,6 +116,6 @@ export class SpotRegistry {
       groups.push(g);
     }
     if (!groups.length) return null;
-    return groups[Math.floor((opts.rng ?? Math.random)() * groups.length)]!;
+    return groups[Math.floor(opts.rng() * groups.length)]!;
   }
 }

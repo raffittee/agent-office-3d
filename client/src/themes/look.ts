@@ -5,7 +5,7 @@ import type { DecorSpec, FurnitureSpec, KitRole, LayoutTemplate, MaterialPreset,
 import type { AreaKind } from '../core/layout/types';
 import { roomTheme as defaultRoomTheme } from '../core/room-theme';
 import type { FloorKind, FurnitureKind, RoomTheme, WallPattern, WallStyle } from '../core/vocab';
-import type { KitStyle } from '../render3d/kit';
+import { PALETTE_ACCENT_ROLE, type KitStyle } from '../render3d/kit';
 
 /** How a surface is drawn: a flat color plus a procedural pattern (no textures). */
 export type SurfacePattern = 'plain' | 'tile' | 'wood' | 'carpet' | 'concrete' | 'marble' | 'brick';
@@ -215,7 +215,8 @@ export function resolveLook(pack: ThemePack): Look {
     },
     kit: {
       color(kind, role: KitRole) {
-        return furniture[kind]?.colors?.[role] ?? kitColors[role];
+        const accent = PALETTE_ACCENT_ROLE[kind] === role ? pack.palette.accent : undefined;
+        return furniture[kind]?.colors?.[role] ?? accent ?? kitColors[role];
       },
       procedural(kind) {
         return furniture[kind]?.procedural;

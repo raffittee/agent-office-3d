@@ -4,7 +4,7 @@ import { LAYOUT_TEMPLATES } from '../../../../shared/theme';
 import { COL_W } from '../constants';
 import { roomTheme } from '../room-theme';
 import { assembleBuilding, coreAreas } from './building';
-import { RECEPTION_ID } from './core';
+import { BOSS_AREA_ID, RECEPTION_ID } from './core';
 import { columnsFor, slotRect } from './geometry';
 import { layoutProjectRoom, SIDE_OPENING } from './room';
 import type { SpotKind } from './types';
@@ -38,6 +38,27 @@ describe('layout templates', () => {
         const reach = b.grid.reachableFrom(elevator.tx, elevator.ty);
         const lost = b.spots.filter((s) => reach[s.ty * b.grid.w + s.tx] !== 1).map((s) => s.id);
         expect(lost, `${template} ${n}`).toEqual([]);
+      }
+    });
+  }
+
+  for (const template of LAYOUT_TEMPLATES) {
+    it(`${template}: exactly one boss spot, one boss desk and one boss chair, in the boss area (AC2)`, () => {
+      for (const n of [1, 4, 20]) {
+        const b = building(n, template);
+        const boss = b.spots.filter((s) => s.kind === 'boss');
+        expect(boss, `${template} ${n}`).toHaveLength(1);
+        expect(boss[0]!.areaId).toBe(BOSS_AREA_ID);
+        expect(boss[0]!.seated).toBe(true);
+        const areas = [...b.core, b.corridor, ...b.rooms, ...(b.edge ? [b.edge] : [])];
+        const furniture = areas.flatMap((a) => a.furniture);
+        const desks = furniture.filter((f) => f.kind === 'boss_desk');
+        const chairs = furniture.filter((f) => f.kind === 'boss_chair');
+        expect(desks, `${template} ${n}`).toHaveLength(1);
+        expect(chairs, `${template} ${n}`).toHaveLength(1);
+        // the spot is the chair's seat, right behind the desk
+        expect(boss[0]!.furnitureId).toBe(chairs[0]!.id);
+        expect(boss[0]!.ty).toBe(desks[0]!.ty - 1);
       }
     });
   }

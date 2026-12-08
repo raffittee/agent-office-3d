@@ -20,6 +20,14 @@ export const CORE_WALLS = {
   glass: { base: '#cfe6f0', trim: '#9fb9c6', pattern: 'glass' } satisfies WallStyle,
 };
 
+/**
+ * The Boss's area (P10-22; the decision is in docs/spikes/boss-occlusion.md): carved out of the reception's east
+ * waiting corner, so the core keeps its two columns and no room or path shifts.
+ */
+export const BOSS_AREA_ID = RECEPTION_ID;
+/** The boss desk's top-left (local tiles in the reception); the chair sits behind its middle tile. */
+const BOSS_DESK = { lx: 9, ly: 8 } as const;
+
 /** Centres (local tiles) of the two elevators on the reception's north face. */
 export const ELEVATOR_CX = [3, 6.5] as const;
 
@@ -48,10 +56,11 @@ export function layoutReception(): AreaLayout {
   b.furn('reception_desk', 9, 5, undefined, { order: 0.4 });
   b.furn('plant_small', 12, 5, 'flower', { order: 0.45 });
   b.furn('filing_cabinet', 8, 5, undefined, { order: 0.42 });
-  // a waiting corner with armchairs
-  b.seat('armchair', 'armchair', 9, 8, 'right', 'right', { order: 0.6 });
-  b.furn('coffee_table', 10, 8, undefined, { order: 0.58 });
-  b.seat('armchair', 'armchair', 12, 8, 'left', 'left', { order: 0.61 });
+  // the Boss's corner (P10-22, replacing the old armchair corner): a wide desk with the Boss's chair behind it,
+  // facing the camera. The 'boss' spot is the Boss's alone: it never takes the elevator or a shared seat.
+  b.furn('boss_desk', BOSS_DESK.lx, BOSS_DESK.ly, undefined, { order: 0.58 });
+  b.seat('boss', 'boss_chair', BOSS_DESK.lx + 1, BOSS_DESK.ly - 1, 'down', undefined, { order: 0.6 });
+  b.furn('plant_small', 12, 8, 'succulent', { order: 0.61 });
   b.furn('plant_tall', 14, 9, 'palm', { order: 0.22 });
 
   // waiting bench (facing down)

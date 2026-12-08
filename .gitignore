@@ -16,3 +16,6 @@ assets-src/
 docker-compose.override.yml
 release/
 desktop/out/
+
+# Raw third-party packs (large; read locally by the asset pipeline, never committed)
+assets-incoming/*/

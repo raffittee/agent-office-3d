@@ -30,7 +30,7 @@ export interface RigModel {
 
 /**
  * Loads a character's GLB (meshopt-compressed) and its profile. The hair-style variants of a body share one profile:
- * `loadRigModel(base, 'human-m-beard', 'human-m')` reads `human-m.json` and `human-m-beard.glb`.
+ * `loadRigModel(base, 'human-m-parted-beard', 'human-m')` reads `human-m.json` and `human-m-parted-beard.glb`.
  */
 export async function loadRigModel(base: string, id: string, profileId = id): Promise<RigModel> {
   const res = await fetch(`${base}/${profileId}.json`);
@@ -43,7 +43,7 @@ export async function loadRigModel(base: string, id: string, profileId = id): Pr
 
 /** The models to load for the rigged settings: model id → the profile it shares. */
 export const RIG_MODELS: Record<'humans' | 'robots', Record<string, string>> = {
-  humans: Object.fromEntries(humanModels().map((m) => [m, m.replace(/-[a-z]+$/, '')])),
+  humans: Object.fromEntries(humanModels().map((m) => [m, m.replace(/^(human-[mf]).*$/, '$1')])),
   robots: { robot: 'robot' },
 };
 

@@ -18,13 +18,13 @@ import { RUN_SPEED, WALK_SPEED } from '../client/src/core/constants';
 import { Character } from '../client/src/core/sim/character';
 import { TILE, type Dir, type Pose } from '../client/src/core/vocab';
 import { SEAT_Y } from '../client/src/render3d/pose';
-import { RigView, type RigModel } from '../client/src/render3d/rig';
+import { RIG_MODELS, RigView, type RigModel } from '../client/src/render3d/rig';
 import { strideScale } from '../client/src/render3d/stride';
 import { mx, mz, UNIT_M } from '../client/src/render3d/units';
 
 const DIR = join(resolve(fileURLToPath(new URL('..', import.meta.url))), 'client/public/assets/characters');
 
-/** A model: its GLB, and the profile it shares (the hair-style variants of a body share one: human-m-beard → human-m). */
+/** A model: its GLB, and the profile it shares (the hair-style variants of a body share one: human-m-parted-beard → human-m). */
 async function load(id: string, profileId = id): Promise<RigModel> {
   const profile = JSON.parse(readFileSync(join(DIR, `${profileId}.json`), 'utf8')) as CharacterProfile;
   const buf = readFileSync(join(DIR, profileId === id ? profile.file : `${id}.glb`));
@@ -97,14 +97,16 @@ function seatOfPants(root: THREE.Object3D, hips: THREE.Vector3): number {
 }
 
 /** Every committed model: the robot, and each body in each hair style. */
-const IDS = ['robot', 'human-m-parted', 'human-m-buzzed', 'human-m-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'] as const;
+const IDS = ['robot', 'human-m-parted', 'human-m-buzzed', 'human-m-parted-beard', 'human-m-buzzed-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'] as const;
+/** The profile a model shares: every human body has one (`human-m`, `human-f`), whatever its hair style (R6). */
+const profileOf = (id: string): string => id.replace(/^(human-[mf]).*$/, '$1');
 const models = new Map<string, RigModel>();
 const look = (model: string): Appearance => ({ model, skin: '#c68b62', hair: '#3b2a20', outfit: '#5b7f5c' });
 /** A view of one model. */
 const viewOf = (id: string, appearance: (c: Character) => Appearance = () => look(id)) => new RigView(new Map([[id, models.get(id)!]]), appearance);
 
 beforeAll(async () => {
-  for (const id of IDS) models.set(id, await load(id, id.replace(/-[a-z]+$/, '')));
+  for (const id of IDS) models.set(id, await load(id, profileOf(id)));
 });
 
 describe('seated characters on the committed models (P10-07)', () => {
@@ -135,7 +137,7 @@ describe('seated characters on the committed models (P10-07)', () => {
     expect(pants).toBeLessThan(SEAT_Y + 0.04);
   });
 
-  for (const id of ['human-m-parted', 'human-m-beard', 'human-f-buns', 'human-f-buzzed'] as const) {
+  for (const id of ['human-m-parted', 'human-m-parted-beard', 'human-m-buzzed-beard', 'human-f-buns', 'human-f-buzzed'] as const) {
     it(`${id} typing: hands at the desk in front, never at shoulder height`, () => {
       const rig = viewOf(id);
       const { c } = seated('typist', 'down', 'type');
@@ -171,13 +173,26 @@ describe('seated characters on the committed models (P10-07)', () => {
     expect(rig.paintOf(BOSS_ID)).toEqual({ top: '#a84a2a', skin: '#8a5a3c', hair: '#d2b06a' });
   });
 
-  it('every human model carries the three recolour masks, and the robot only the shirt (one shader each)', () => {
+  it('every human model carries the three recolour masks and the _blink mask, and the robot only the shirt (one shader each)', () => {
     for (const id of IDS) {
       const mesh = models.get(id)!.gltf.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
       expect(mesh.geometry.hasAttribute('_tint'), id).toBe(true);
       expect(mesh.geometry.hasAttribute('_skin'), id).toBe(id !== 'robot');
       expect(mesh.geometry.hasAttribute('_hair'), id).toBe(id !== 'robot');
+      // GLTFLoader lower-cases custom attribute names; a stale build without the eye mask fails here
+      expect(mesh.geometry.hasAttribute('_blink'), `${id} _blink`).toBe(id !== 'robot');
     }
+  });
+
+  it('every hair-style variant of a body maps to that body\'s profile, and its GLB loads with it (R6)', () => {
+    expect(profileOf('human-m-parted-beard')).toBe('human-m');
+    expect(profileOf('human-m-buzzed-beard')).toBe('human-m');
+    expect(profileOf('human-f-long')).toBe('human-f');
+    expect(RIG_MODELS.humans['human-m-parted-beard']).toBe('human-m');
+    expect(RIG_MODELS.humans['human-m-buzzed-beard']).toBe('human-m');
+    expect(RIG_MODELS.humans['human-f-long']).toBe('human-f');
+    expect(Object.keys(RIG_MODELS.humans)).toEqual(IDS.filter((i) => i !== 'robot'));
+    for (const id of IDS.filter((i) => i !== 'robot')) expect(models.get(id)!.profile.file, id).toBe(`${profileOf(id)}-${profileOf(id) === 'human-m' ? 'parted' : 'buns'}.glb`);
   });
 });
 

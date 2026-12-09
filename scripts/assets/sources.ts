@@ -135,8 +135,8 @@ export interface CharacterBuild {
   profile: Omit<CharacterProfile, 'file' | 'asset' | 'height' | 'scale'>;
   /** Human characters (P10-01): textures baked into palette regions instead of material colours (bakeSlots). */
   bake?: { regions: Record<string, string> } & RegionBakeOptions;
-  /** A part (hairstyle) from a local source, merged onto `bone`. */
-  hair?: { source: string; file: string; bone: string };
+  /** The parts (a hairstyle, and a beard on top of it) from a local source, each merged onto `bone`. */
+  hair?: { source: string; file: string | readonly string[]; bone: string };
   /** Clips retargeted from another rig's source (the body has none). */
   anim?: { source: string } & RetargetOptions;
   /** Triangle target for decimation (none = keep the model's own). */
@@ -189,18 +189,24 @@ const HUMAN_REGIONS = { skin: '#c99a76', hair: '#4b3527', top: '#e6e6e6', bottom
 
 /** Skin and hair ship neutral and are recoloured per character by their own slot (`_SKIN`, `_HAIR`; render3d/rig.ts). */
 const HUMAN_PAINT = { skin: '#ffffff', hair: '#ffffff' };
-const HUMAN_SLOTS = { _SKIN: ['skin'], _HAIR: ['hair'] };
+/**
+ * `_BLINK` (P10-28) marks the eye mesh (iris and sclera): the renderer mixes it toward the skin colour while a character
+ * blinks. The eyebrows are in the hair slot and stay.
+ */
+const HUMAN_SLOTS = { _SKIN: ['skin'], _HAIR: ['hair'], _BLINK: ['eyes', 'sclera'] };
 
 /**
  * The hair styles built for each body (the pack's own names), so the variants are `human-m-parted`, `human-m-buzzed`,
- * `human-m-beard`, `human-f-buns`, `human-f-long` and `human-f-buzzed`. core/appearance.ts HAIR_STYLES lists the same
- * styles (test/assets.test.ts checks the committed files). The first style of a body is the one its profile names.
+ * `human-m-parted-beard`, `human-m-buzzed-beard`, `human-f-buns`, `human-f-long` and `human-f-buzzed` (P10-30: the beard
+ * is its own part, worn with a hairstyle). core/appearance.ts HAIR_STYLES lists the same styles (test/assets.test.ts
+ * checks the committed files). The first style of a body is the one its profile names.
  */
 const HAIR_STYLES = {
   m: [
     ['parted', 'Hair_SimpleParted.gltf'],
     ['buzzed', 'Hair_Buzzed.gltf'],
-    ['beard', 'Hair_Beard.gltf'],
+    ['parted-beard', ['Hair_SimpleParted.gltf', 'Hair_Beard.gltf']],
+    ['buzzed-beard', ['Hair_Buzzed.gltf', 'Hair_Beard.gltf']],
   ],
   f: [
     ['buns', 'Hair_Buns.gltf'],
@@ -225,7 +231,7 @@ const HUMAN_ARMS = { typeLift: 0.35, raiseLift: 1, elbow: 0.5, raiseElbow: -1 };
  * `seat` (P10-07): measured on the built model at HUMAN_HEIGHT (test/characters.test.ts checks it): the sit clip puts
  * the hips this far behind the root, and lifting the root by `up` puts the seat of the trousers on a 0.46 m seat.
  */
-function human(body: 'm' | 'f', style: string, hair: string, source: string, bodyMaterial: RegExp, seat: { back: number; up: number }): CharacterBuild {
+function human(body: 'm' | 'f', style: string, hair: string | readonly string[], source: string, bodyMaterial: RegExp, seat: { back: number; up: number }): CharacterBuild {
   return {
     id: `human-${body}-${style}`,
     profileName: `human-${body}`,
@@ -241,10 +247,13 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
         [/^MI_Eyes/, ['eyes', 'sclera']],
         [bodyMaterial, ['skin', 'bottom']],
       ],
-      // long sleeves and trousers; neck, head and hands stay skin
+      // long sleeves and trousers; neck, head and hands stay skin. The head and neck are skin by joint, not by texel: the
+      // face texture's dark lips and eye corners are nearer the trouser colour than the skin colour, and read as navy holes
+      // (P10-30, seen in the close-ups of the beard)
       clothes: {
         material: bodyMaterial,
         joints: [
+          [/^(Head|neck_)/, 'skin'],
           [/^(spine_|clavicle_|upperarm_|lowerarm_)/, 'top'],
           [/^(pelvis|thigh_|calf_)/, 'bottom'],
           [/^(foot_|ball_)/, 'shoes'],

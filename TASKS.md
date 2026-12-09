@@ -747,7 +747,7 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
 - [x] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
   free pack has none).
   Done: `core/appearance.ts` (8 skin tones, 8 hair colours, 12 shirt colours clear of the alert hue, `appearanceFor`,
-  `bossAppearance`); six models, `human-m-{parted,buzzed,beard}` and `human-f-{buns,long,buzzed}` (about 155 KB each),
+  `bossAppearance`); six models, `human-m-{parted,buzzed,beard}` (the beard became `-parted-beard` and `-buzzed-beard` in P10-30) and `human-f-{buns,long,buzzed}` (about 155 KB each),
   sharing one profile per body; `_SKIN` and `_HAIR` recolour masks beside `_TINT` (ADR 0008); the Boss maps its look
   onto the same tables; `BossLook` ranges tightened (skin 0–7, hair 0–2, accessory 0); `deltaE` moved to
   `shared/color.ts`. No accessories (the pack has none). Shots: `docs/progress/shots/p10-08-*.png`.
@@ -867,8 +867,13 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   Done: `render3d/stride.ts` (`StrideTracker`, `strideScale`, clamp 0.6 to 1.7, teleport guard), `RigView` sets the walk and run
   `timeScale` from the position deltas (elapsed = `pending`, reset when hidden); `clips.walkSpeed`/`runSpeed` in the profiles
   (robot 1.15/2.1, humans 0.95/5.0 office m/s), checked against the real clips within 10% in `test/characters.test.ts`.
-- [ ] **P10-30 Hair plus beard** (S) — male models get a hairstyle together with the beard instead of a bald head with a
-  beard (`human-m-*-beard`). (in progress: feat/p10-28-people-polish)
+- [x] **P10-30 Hair plus beard** (S) — male models get a hairstyle together with the beard instead of a bald head with a
+  beard (`human-m-*-beard`).
+  Done: `human-m-{parted,buzzed,parted-beard,buzzed-beard}` (the build merges a list of hair parts onto `Head`; ≤ 6,000
+  triangles, 23 joints, 1 draw call each; `human-m-beard` removed); the `_BLINK` eye mask for P10-28 built in the same
+  rebuild (all six human GLBs once, ~1.1 MB in all); per-body hair counts (`HAIR_STYLE_COUNTS` m 4, f 3; Boss `hair` 0–3);
+  the profile-name regex `^human-[mf]`. Existing seeds change hairstyle (3 to 4 male models); the Boss's `hair: 2` is
+  now `parted-beard`. Shot: `docs/progress/shots/p10-30-beards.png`.
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

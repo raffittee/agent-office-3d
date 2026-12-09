@@ -15,7 +15,7 @@
     "yes": "Idle_Talking_Loop",
     "dance": "Dance_Loop",
     "walkSpeed": 0.95,
-    "runSpeed": 5.0
+    "runSpeed": 5
   },
   "bones": {
     "hips": "pelvis",

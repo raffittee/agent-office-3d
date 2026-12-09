@@ -135,10 +135,13 @@ async function buildCharacter(c: CharacterBuild, opts: BuildOptions = {}): Promi
     const { regions: palette, ...bakeOpts } = c.bake;
     const counts = bakeTextureRegions(doc, palette, bakeOpts);
     if (c.hair) {
-      const part = await readSource(nodeIO, c.hair.source, c.hair.file);
-      const hairCounts = bakeTextureRegions(part, palette, bakeOpts);
-      for (const [k, v] of Object.entries(hairCounts)) counts[k] = (counts[k] ?? 0) + v;
-      attachToBone(doc, part, c.hair.bone);
+      // a hairstyle, and a beard on top of it (P10-30): every part is baked like the body, then merged onto the bone
+      for (const file of typeof c.hair.file === 'string' ? [c.hair.file] : c.hair.file) {
+        const part = await readSource(nodeIO, c.hair.source, file);
+        const hairCounts = bakeTextureRegions(part, palette, bakeOpts);
+        for (const [k, v] of Object.entries(hairCounts)) counts[k] = (counts[k] ?? 0) + v;
+        attachToBone(doc, part, c.hair.bone);
+      }
     }
     regions = Object.entries(counts).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(', ');
   }

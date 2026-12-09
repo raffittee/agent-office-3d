@@ -171,3 +171,14 @@ the phase.
   lockfile and the plugin's version). Nothing was tagged or merged. The owner runs the release when happy (see the list at
   the top).
 - **Next:** the owner's review (the list at the top); then the release, and P10-04 and P10-10 after it.
+
+### 2026-12-09 15:45: v0.2 work complete, verified, PR open
+
+- All of wave 4 and 5 are done and verified: walk mode, HUD, ambient mode, owner actions send the Boss; privacy seams;
+  perf and release documents. A lean team verification found three layout defects and some small issues; all fixed in
+  `b20e9d2`. 1134 tests pass; golden shots 162/161/112/73.
+- A pull request `phase-10` → `main` is open for you. **It is not merged**: the look is still yours to judge, and the
+  release (`npm run release -- 0.2.0`) is yours to run when happy.
+- **Everything that needs you is in "Needs the owner" at the top of this file.** Nothing else can move without you,
+  except the deferred work: P10-04 post-fx, P10-10 theme refresh, blinking and stride matching, the SVG icon set, and
+  the sidebar default.

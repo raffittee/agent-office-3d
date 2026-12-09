@@ -915,3 +915,19 @@ Phase 10 was re-sliced on 2026-12-09 and built on the branch `phase-10`. The rel
     day of the release.
   - Still open: blinking and stride matching, the SVG icon set, the sidebar default, post-fx on `high` and the theme
     refresh (P10-04, P10-10, moved after v0.2).
+
+### v2 verified: team verification and fixes — 2026-12-09 15:40
+
+- A lean team verification (QA with a security and privacy focus, plus a UI/UX review) ran on the whole `phase-10`
+  branch. QA: 1116 tests then, all acceptance criteria AC1 to AC10 pass in the pure model (AC5 and AC6 have no DOM-level
+  test yet), no blockers. UI/UX: three layout defects.
+- Fixed in `b20e9d2` (1134 tests pass): dialogs now sit above the HUD, the Requests panel and the card (and the rest of
+  the page is inert while one is open); the Requests panel no longer runs off-screen under 760 px; the HUD can't be
+  covered by the card, and stays visible in ambient mode; 44 px touch targets for Allow/Deny/×; no low-contrast chip
+  text; the Boss editor shows save errors as alerts and recovers from a failed load; stale request cards say so and
+  lock their buttons while the stream is down; Hide project names hides the git branch too; a data folder that isn't
+  writable no longer gives a 500 on `/api/profile`; profile names reject invisible direction controls; `assets-incoming`
+  ignores stray zips.
+- Left open (small): the 700 px layout proportions, the top bar's usage pills wrapping at 1280 px, a DOM-level test for
+  the card (AC5/AC6), toasts overlapping the Requests panel at ~700 px, and the `.ui-req-who` header button being under
+  44 px on touch.

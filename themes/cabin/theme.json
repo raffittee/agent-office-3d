@@ -16,7 +16,7 @@
     "loungeFloor": { "preset": "carpet", "color": "#b78e72" },
     "wall": { "preset": "wood", "color": "#eee2cc" },
     "exteriorWall": { "preset": "wood", "color": "#c9ad8c" },
-    "trim": { "color": "#86644a" },
+    "trim": { "color": "#a58461" },
     "ground": { "color": "#9fae84" }
   },
   "lighting": { "ambient": "#fff8ee", "ground": "#bdb09c", "ambientIntensity": 2.0, "sun": { "color": "#fff1dc", "intensity": 1.35 }, "practicals": "warm" },
@@ -29,14 +29,14 @@
     "bookshelf": { "colors": { "body": "#8f6a46" } }
   },
   "decor": [
-    { "kind": "beams", "on": "everywhere", "density": 0.4, "color": "#86644a" },
+    { "kind": "beams", "on": "everywhere", "density": 0.4, "color": "#a58461" },
     { "kind": "string_lights", "on": "everywhere", "density": 0.6 },
     { "kind": "pendant_bulbs", "on": "rooms", "density": 0.7 }
   ],
   "roomVariants": [
-    { "accent": "#a8452f", "carpet": "#c98a6c", "chair": "#a8452f" },
-    { "accent": "#2f5d50", "carpet": "#86a89a", "chair": "#2f5d50" },
-    { "accent": "#c9a227", "carpet": "#dcc27a", "chair": "#8a6d16" },
-    { "accent": "#34507a", "carpet": "#8fa2c2", "chair": "#34507a" }
+    { "accent": "#a8452f", "carpet": "#e0b29a", "chair": "#c96a52" },
+    { "accent": "#2f5d50", "carpet": "#b4d0c3", "chair": "#5f9a88" },
+    { "accent": "#c9a227", "carpet": "#ecd9a0", "chair": "#c4a23a" },
+    { "accent": "#34507a", "carpet": "#bccbe2", "chair": "#6b8cc0" }
   ]
 }

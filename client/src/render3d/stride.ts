@@ -6,7 +6,7 @@ import { UNIT_M } from './units';
 
 /** The clip's time scale stays in this range, so a stalled or sprinting character never freezes or blurs its legs. */
 export const STRIDE_MIN = 0.6;
-export const STRIDE_MAX = 1.7;
+export const STRIDE_MAX = 2.0;
 
 /** Time constant (s) of the speed filter: short enough to follow a start or a stop, long enough to hide frame jitter. */
 const TAU = 0.12;

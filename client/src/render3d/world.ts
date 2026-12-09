@@ -5,6 +5,7 @@ import { t } from '../../../shared/i18n';
 import type { BossLook } from '../../../shared/profile';
 import { setMotion, type MotionSetting } from '../a11y';
 import { DEFAULT_WORLD_OPTIONS, migrateCharacters, type CharacterSetting, type WorldOptions } from '../core/options';
+import { BOSS_ID } from '../core/boss/ids';
 import { Sim } from '../core/sim/sim';
 import type { OfficeStore } from '../net/store';
 import { BuildingView, type Cutaway } from './building';
@@ -20,7 +21,7 @@ import { EffectsView } from './effects';
 import { LampView } from './lamps';
 import { ModelView } from './models';
 import { rimAt } from './rim';
-import { characterModelFor, loadRigModel, RigView, type RigModel } from './rig';
+import { appearanceOf, loadRigModel, RIG_MODELS, RigView, type RigModel } from './rig';
 import { ambientAt, approachAmbient, clampNightBrightness, effectiveHour, lightLevelsAt, NIGHT_BRIGHTNESS_DEFAULT, parseHourParam, type Ambient, type DaylightMode } from '../core/daylight';
 import { updateGlass } from './glass';
 import { applyDaylight, applyLighting, createScene, type Quality } from './scene';
@@ -49,9 +50,8 @@ export interface WorldSettings extends WorldOptions {
 
 export const DEFAULT_WORLD_SETTINGS: WorldSettings = { ...DEFAULT_WORLD_OPTIONS, cutaway: 'cut', characters: 'humans', theme: '', daylight: 'auto', season: 'auto', motion: 'auto', nightBrightness: NIGHT_BRIGHTNESS_DEFAULT, graphics: 'auto' };
 
-/** Where the pipeline's character assets are served from, and which models each rigged setting loads. */
+/** Where the pipeline's character assets are served from. */
 const CHARACTER_BASE = 'assets/characters';
-const RIG_MODELS: Record<'humans' | 'robots', readonly string[]> = { humans: ['human-m', 'human-f'], robots: ['robot'] };
 
 export interface WorldApi {
   select(sel: Selection, opts?: { focus?: boolean }): void;
@@ -79,7 +79,7 @@ export interface WorldApi {
    * The Boss from the owner's profile (P10-13): its name, outfit and hair colour, and the seed from the owner id
    * (core/boss/boss.ts seedOf). Kept while the Boss is hidden, so "Show the Boss" brings back the same one.
    */
-  setBoss(name: string, look: Pick<BossLook, 'outfit' | 'hairColor'>, seed?: number): void;
+  setBoss(name: string, look: BossLook, seed?: number): void;
   /** Ambient sound cues (P6-05): keys, elevator dings, games. The UI decides whether they play. */
   onSound(cb: (cue: SoundCue) => void): () => void;
   readonly sim: Sim;
@@ -112,7 +112,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   // the Boss (P10-23) is drawn with everyone (sim.drawables()) but picked, counted and listed never; its name, look and
   // seed come from the owner's profile (P10-13, world.setBoss) once it loads
   const boss: { name: string; seed?: number } = { name: t('Boss') };
-  let bossPaint: { outfit: string; hairColor: string } | null = null;
+  let bossLook: BossLook | null = null;
   const showBoss = () => sim.setBoss(options.showBoss, boss.name, boss.seed);
   showBoss();
   const building = new BuildingView(theme.look);
@@ -199,13 +199,12 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     const set = rigSet();
     if (!set || rigs.has(set) || loading.has(set)) return;
     loading.add(set);
-    Promise.all(RIG_MODELS[set].map(async (id) => [id, await loadRigModel(CHARACTER_BASE, id)] as const))
+    Promise.all(Object.entries(RIG_MODELS[set]).map(async ([id, profile]) => [id, await loadRigModel(CHARACTER_BASE, id, profile)] as const))
       .then((list) => {
         const models = new Map<string, RigModel>(list);
-        const r = new RigView(models, (c) => characterModelFor(set, c.info.look) ?? [...models.keys()][0]!);
+        const r = new RigView(models, (c) => appearanceOf(set, c, bossLook));
         r.castShadows = parts.shadows;
         r.providerColors = chars.providerColors;
-        r.setBossLook(bossPaint);
         r.gain = rigGain;
         r.rim = rigRim;
         rigs.set(set, r);
@@ -501,9 +500,10 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     setBoss(name, look, seed) {
       boss.name = name;
       if (seed !== undefined) boss.seed = seed;
-      bossPaint = { outfit: look.outfit, hairColor: look.hairColor };
-      chars.setBossLook(bossPaint);
-      for (const r of rigs.values()) r.setBossLook(bossPaint);
+      bossLook = look;
+      chars.setBossLook({ outfit: look.outfit, hairColor: look.hairColor });
+      // the Boss's hair style is a model, so it is drawn again from its new look
+      for (const r of rigs.values()) r.invalidate(BOSS_ID);
       showBoss();
     },
     onSound(cb) {

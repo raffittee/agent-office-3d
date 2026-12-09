@@ -12,6 +12,7 @@ import type { CharacterProfile } from '../shared/character-profile';
 import type { AgentInfo } from '../shared/protocol';
 import { BOSS_ID } from '../client/src/core/boss/ids';
 import { SEAT_FOOT_DY } from '../client/src/core/layout/builder';
+import type { Appearance } from '../client/src/core/appearance';
 import { Character } from '../client/src/core/sim/character';
 import { TILE, type Dir, type Pose } from '../client/src/core/vocab';
 import { SEAT_Y } from '../client/src/render3d/pose';
@@ -20,9 +21,10 @@ import { mx, mz } from '../client/src/render3d/units';
 
 const DIR = join(resolve(fileURLToPath(new URL('..', import.meta.url))), 'client/public/assets/characters');
 
-async function load(id: string): Promise<RigModel> {
-  const profile = JSON.parse(readFileSync(join(DIR, `${id}.json`), 'utf8')) as CharacterProfile;
-  const buf = readFileSync(join(DIR, profile.file));
+/** A model: its GLB, and the profile it shares (the hair-style variants of a body share one: human-m-beard → human-m). */
+async function load(id: string, profileId = id): Promise<RigModel> {
+  const profile = JSON.parse(readFileSync(join(DIR, `${profileId}.json`), 'utf8')) as CharacterProfile;
+  const buf = readFileSync(join(DIR, profileId === id ? profile.file : `${id}.glb`));
   await MeshoptDecoder.ready;
   const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
   const gltf = await new Promise<GLTF>((ok, fail) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(data, '', ok, fail));
@@ -91,18 +93,22 @@ function seatOfPants(root: THREE.Object3D, hips: THREE.Vector3): number {
   return low;
 }
 
-const IDS = ['robot', 'human-m', 'human-f'] as const;
+/** Every committed model: the robot, and each body in each hair style. */
+const IDS = ['robot', 'human-m-parted', 'human-m-buzzed', 'human-m-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'] as const;
 const models = new Map<string, RigModel>();
+const look = (model: string): Appearance => ({ model, skin: '#c68b62', hair: '#3b2a20', outfit: '#5b7f5c' });
+/** A view of one model. */
+const viewOf = (id: string, appearance: (c: Character) => Appearance = () => look(id)) => new RigView(new Map([[id, models.get(id)!]]), appearance);
 
 beforeAll(async () => {
-  for (const id of IDS) models.set(id, await load(id));
+  for (const id of IDS) models.set(id, await load(id, id.replace(/-[a-z]+$/, '')));
 });
 
 describe('seated characters on the committed models (P10-07)', () => {
   for (const id of IDS) {
     for (const dir of ['up', 'down', 'left', 'right'] as const) {
       it(`${id} facing ${dir}: the hips land on the seat's centre, and the seat takes the weight`, () => {
-        const rig = new RigView(new Map([[id, models.get(id)!]]), () => id);
+        const rig = viewOf(id);
         const { c, seat } = seated(`a-${dir}`, dir, 'type');
         const { root, bone } = pose(rig, c);
         const hips = bone('hips');
@@ -115,10 +121,10 @@ describe('seated characters on the committed models (P10-07)', () => {
   }
 
   it("a subagent (smaller) still sits on the seat, at its own scale (Review Focus 2)", () => {
-    const rig = new RigView(new Map([['human-f', models.get('human-f')!]]), () => 'human-f');
+    const rig = viewOf('human-f-long');
     const { c, seat } = seated('sub', 'up', 'type', { kind: 'sub', look: 'f' });
     const { root, bone } = pose(rig, c);
-    expect(root.scale.x).toBeCloseTo(models.get('human-f')!.profile.scale * 0.86, 3);
+    expect(root.scale.x).toBeCloseTo(models.get('human-f-long')!.profile.scale * 0.86, 3);
     const hips = bone('hips');
     expect(Math.hypot(hips.x - seat.x, hips.z - seat.z)).toBeLessThan(0.05);
     const pants = seatOfPants(root, hips);
@@ -126,9 +132,9 @@ describe('seated characters on the committed models (P10-07)', () => {
     expect(pants).toBeLessThan(SEAT_Y + 0.04);
   });
 
-  for (const id of ['human-m', 'human-f'] as const) {
+  for (const id of ['human-m-parted', 'human-m-beard', 'human-f-buns', 'human-f-buzzed'] as const) {
     it(`${id} typing: hands at the desk in front, never at shoulder height`, () => {
-      const rig = new RigView(new Map([[id, models.get(id)!]]), () => id);
+      const rig = viewOf(id);
       const { c } = seated('typist', 'down', 'type');
       const { bone } = pose(rig, c);
       const hips = bone('hips');
@@ -143,18 +149,31 @@ describe('seated characters on the committed models (P10-07)', () => {
     });
 
     it(`${id} waiting with a raised hand: the right hand goes above the head`, () => {
-      const rig = new RigView(new Map([[id, models.get(id)!]]), () => id);
+      const rig = viewOf(id);
       const { c } = seated('asker', 'down', 'raise_hand');
       const { bone } = pose(rig, c);
       expect(bone('handR').y).toBeGreaterThan(bone('head').y + 0.1);
     });
   }
 
-  it("the Boss as a human keeps the owner's outfit on its tint slot (Review Focus 2)", () => {
-    const rig = new RigView(new Map([['human-m', models.get('human-m')!]]), () => 'human-m');
-    rig.setBossLook({ outfit: '#2f4f6f', hairColor: '#3b2a20' });
+  it("the Boss as a human wears the owner's skin, hair and outfit, and drawing it again picks up a new look (Review Focus 2)", () => {
+    let boss: Appearance = { model: 'human-m-parted', skin: '#8a5a3c', hair: '#1d1b1a', outfit: '#2f4f6f' };
+    const rig = viewOf('human-m-parted', () => boss);
     const { c } = seated(BOSS_ID, 'down', 'type');
     pose(rig, c);
-    expect(rig.paintOf(BOSS_ID)?.top).toBe('#2f4f6f');
+    expect(rig.paintOf(BOSS_ID)).toEqual({ top: '#2f4f6f', skin: '#8a5a3c', hair: '#1d1b1a' });
+    boss = { ...boss, hair: '#d2b06a', outfit: '#a84a2a' };
+    rig.invalidate(BOSS_ID);
+    pose(rig, c);
+    expect(rig.paintOf(BOSS_ID)).toEqual({ top: '#a84a2a', skin: '#8a5a3c', hair: '#d2b06a' });
+  });
+
+  it('every human model carries the three recolour masks, and the robot only the shirt (one shader each)', () => {
+    for (const id of IDS) {
+      const mesh = models.get(id)!.gltf.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+      expect(mesh.geometry.hasAttribute('_tint'), id).toBe(true);
+      expect(mesh.geometry.hasAttribute('_skin'), id).toBe(id !== 'robot');
+      expect(mesh.geometry.hasAttribute('_hair'), id).toBe(id !== 'robot');
+    }
   });
 });

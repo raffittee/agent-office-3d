@@ -15,6 +15,8 @@ import { io, readGltfFolder } from '../scripts/assets/build';
 import { attachToBone, bakeSlots, bakeTextureRegions, budgetOf, checkCharacterBudget, decimate, mergeSkinned, retargetAnimations, rigidToSkinned, trimJoints } from '../scripts/assets/pipeline';
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+/** The body × hair-style models (P10-08): one GLB each, sharing one profile per body. */
+const HUMAN_MODELS = ['human-m-parted', 'human-m-buzzed', 'human-m-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'];
 
 /**
  * A tiny character: a skeleton root → hand → finger, a skinned "body" (two materials) weighted to the hand and finger,
@@ -338,6 +340,22 @@ describe('human pipeline (P10-01)', () => {
     expect(counts.red! + counts.blue!).toBe(6);
   });
 
+  it('marks extra slot attributes (_SKIN, _HAIR) per region, flat per triangle, and ships a recoloured region neutral (P10-08)', () => {
+    const { doc, prim } = texturedQuad();
+    // red is the "skin" (classified by its own colour, shipped white so the renderer's tone multiplies cleanly)
+    bakeTextureRegions(doc, { red: '#ff0000', blue: '#0000ff' }, { tint: ['blue'], slots: { _SKIN: ['red'] }, paint: { red: '#ffffff' } });
+    const p = prim();
+    const idx = p.getIndices()!;
+    const skin = p.getAttribute('_SKIN')!;
+    const tint = p.getAttribute('_TINT')!;
+    const tri = (a: { getScalar(i: number): number }, t: number) => [0, 1, 2].map((k) => a.getScalar(idx.getScalar(t * 3 + k)));
+    // triangle 0 is blue (tinted, not skin), triangle 1 is red (skin, not tinted)
+    expect([tri(skin, 0), tri(skin, 1)]).toEqual([[0, 0, 0], [1, 1, 1]]);
+    expect([tri(tint, 0), tri(tint, 1)]).toEqual([[1, 1, 1], [0, 0, 0]]);
+    expect(colorsPerTriangle(p)[1]).toEqual(['1,1,1', '1,1,1', '1,1,1']);
+    expect(() => bakeTextureRegions(texturedQuad().doc, { red: '#ff0000' }, { slots: { _SKIN: ['nope'] } })).toThrow(/unknown region/);
+  });
+
   it('limits a material to its allowed regions, and paints clothes by dominant joint', () => {
     const allowed = texturedQuad();
     bakeTextureRegions(allowed.doc, { red: '#ff0000', blue: '#0000ff', pink: '#ff8080' }, { materials: [[/^Body$/, ['pink', 'blue']]] });
@@ -368,6 +386,34 @@ describe('human pipeline (P10-01)', () => {
     expect(p.getAttribute('WEIGHTS_0')!.getElement(2, [] as number[])).toEqual([1, 0, 0, 0]);
     expect(p.getAttribute('COLOR_0')!.getElement(1, [] as number[])).toEqual([0.5, 0.5, 0.5]);
     expect(() => attachToBone(body, part, 'Neck')).toThrow(/no joint Neck/);
+  });
+
+  it('carries the extra slot attributes through attachToBone and mergeSkinned, zero where a part has none (P10-08)', () => {
+    const body = new Document();
+    const { buffer: bb, scene: bs, skin: bskin } = makeRig(body, ['root', 'Head'], 1.5);
+    const mat = body.createMaterial('Character');
+    const bodyPrim = body
+      .createPrimitive()
+      .setAttribute('POSITION', body.createAccessor().setType('VEC3').setArray(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0])).setBuffer(bb))
+      .setAttribute('JOINTS_0', body.createAccessor().setType('VEC4').setArray(new Uint16Array(12)).setBuffer(bb))
+      .setAttribute('WEIGHTS_0', body.createAccessor().setType('VEC4').setArray(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])).setBuffer(bb))
+      .setAttribute('_SKIN', body.createAccessor().setType('SCALAR').setArray(new Float32Array([1, 1, 1])).setBuffer(bb))
+      .setMaterial(mat);
+    bs.addChild(body.createNode('Body').setMesh(body.createMesh().addPrimitive(bodyPrim)).setSkin(bskin));
+    const part = new Document();
+    const { buffer, scene, skin } = makeRig(part, ['root', 'Head'], 1.0);
+    const hair = part
+      .createPrimitive()
+      .setAttribute('POSITION', part.createAccessor().setType('VEC3').setArray(new Float32Array([0, 1.1, 0, 0.1, 1.1, 0, 0, 1.2, 0])).setBuffer(buffer))
+      .setAttribute('_HAIR', part.createAccessor().setType('SCALAR').setArray(new Float32Array([1, 1, 1])).setBuffer(buffer));
+    scene.addChild(part.createNode('Hair').setMesh(part.createMesh().addPrimitive(hair)).setSkin(skin));
+    attachToBone(body, part, 'Head');
+    mergeSkinned(body);
+    const merged = body.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).find((p) => p.getAttribute('POSITION')!.getCount() === 6)!;
+    const col = (name: string) => Array.from({ length: 6 }, (_, i) => merged.getAttribute(name)!.getScalar(i));
+    // the body's three vertices come first: skin 1 / hair 0, then the hair's: skin 0 / hair 1
+    expect(col('_SKIN')).toEqual([1, 1, 1, 0, 0, 0]);
+    expect(col('_HAIR')).toEqual([0, 0, 0, 1, 1, 1]);
   });
 
   it('retargets clips by world rotation change from the rest pose, and scales the hips motion by height', () => {
@@ -458,7 +504,7 @@ describe('human pipeline (P10-01)', () => {
   });
 
   it('the committed humans, if built, fit the character budget (≤ 25 joints, 1 draw call)', () => {
-    for (const id of ['human-m', 'human-f']) {
+    for (const id of HUMAN_MODELS) {
       const f = join(root, 'client/public/assets/characters', `${id}.glb`);
       if (!existsSync(f)) continue;
       const s = summariseGlb(f);
@@ -468,6 +514,34 @@ describe('human pipeline (P10-01)', () => {
       expect(s.materials, id).toBe(1);
       expect(s.maxTextureBytes, id).toBe(0);
     }
+  });
+
+  it('the committed humans keep the slot masks flat: no triangle mixes skin, hair and shirt (P10-08)', async () => {
+    const nodeIO = await io();
+    for (const id of HUMAN_MODELS) {
+      const f = join(root, 'client/public/assets/characters', `${id}.glb`);
+      if (!existsSync(f)) continue;
+      const doc = await nodeIO.read(f);
+      for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
+        const idx = prim.getIndices()!;
+        for (const name of ['_TINT', '_SKIN', '_HAIR']) {
+          const a = prim.getAttribute(name);
+          expect(a, `${id} ${name}`).not.toBeNull();
+          for (let t = 0; t + 2 < idx.getCount(); t += 3) {
+            const v = [0, 1, 2].map((k) => Math.round(a!.getScalar(idx.getScalar(t + k))));
+            if (v[0] !== v[1] || v[1] !== v[2]) throw new Error(`${id}: triangle ${t / 3} mixes ${name} ${v.join(',')}`);
+          }
+        }
+      }
+    }
+  });
+
+  it('the committed characters total at most 3 MB, and each human has its hair-style models next to one profile per body', () => {
+    const dir = join(root, 'client/public/assets/characters');
+    const glbs = listAssetFiles(root, ['client/public/assets/characters']).filter((f) => f.endsWith('.glb'));
+    const bytes = glbs.reduce((n, f) => n + readFileSync(join(root, f)).length, 0);
+    expect(bytes).toBeLessThanOrEqual(3 * 1024 * 1024);
+    for (const id of HUMAN_MODELS) if (existsSync(join(dir, `${id}.glb`))) expect(existsSync(join(dir, `${id.slice(0, 7)}.json`)), id).toBe(true);
   });
 });
 

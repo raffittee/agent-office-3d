@@ -2,35 +2,21 @@
 // section itself is in dialogs.ts. Outfits stay clear of the reserved "needs you" hue (boss-look.test.ts), so the
 // Boss never reads as an alert. Names are wrapped in t() where they are shown.
 import type { BossLook } from '../../../shared/profile';
+import { HAIR_COLORS, OUTFITS } from '../core/appearance';
 
 export interface Swatch {
   name: string;
   color: string;
 }
 
-/** Clay-palette outfits; the first is the default profile's. */
-export const OUTFIT_SWATCHES: readonly Swatch[] = [
-  { name: 'Navy', color: '#2f4f6f' },
-  { name: 'Sage', color: '#5b7f5c' },
-  { name: 'Terracotta', color: '#a84a2a' },
-  { name: 'Charcoal', color: '#3a3d42' },
-  { name: 'Mustard', color: '#c9a227' },
-  { name: 'Plum', color: '#6b4c7a' },
-  { name: 'Teal', color: '#2f7f7a' },
-  { name: 'Oat', color: '#e8dcc4' },
-];
+const OUTFIT_NAMES = ['Navy', 'Sage', 'Terracotta', 'Charcoal', 'Mustard', 'Plum', 'Teal', 'Oat'] as const;
+const HAIR_NAMES = ['Dark brown', 'Black', 'Brown', 'Auburn', 'Blonde', 'Ginger', 'Grey', 'White'] as const;
 
-/** Hair colours; the first is the default profile's. */
-export const HAIR_SWATCHES: readonly Swatch[] = [
-  { name: 'Dark brown', color: '#3b2a20' },
-  { name: 'Black', color: '#1d1b1a' },
-  { name: 'Brown', color: '#6b4a2f' },
-  { name: 'Auburn', color: '#8e3b22' },
-  { name: 'Blonde', color: '#d2b06a' },
-  { name: 'Ginger', color: '#c0642a' },
-  { name: 'Grey', color: '#8f8c88' },
-  { name: 'White', color: '#e6e1d8' },
-];
+/** Clay-palette outfits (the first eight of core/appearance.ts OUTFITS); the first is the default profile's. */
+export const OUTFIT_SWATCHES: readonly Swatch[] = OUTFIT_NAMES.map((name, i) => ({ name, color: OUTFITS[i]! }));
+
+/** Hair colours (core/appearance.ts HAIR_COLORS); the first is the default profile's. */
+export const HAIR_SWATCHES: readonly Swatch[] = HAIR_NAMES.map((name, i) => ({ name, color: HAIR_COLORS[i]! }));
 
 /** The index of a colour in a swatch list (case-insensitive), or -1 (a hand-edited profile). */
 export function swatchIndex(list: readonly Swatch[], color: string): number {

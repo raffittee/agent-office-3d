@@ -37,13 +37,13 @@ describe('swatchIndex()', () => {
 
 describe('shuffleLook()', () => {
   it('picks swatch colours, keeps the other fields, and always changes something', () => {
-    const look = { ...defaultProfile('local').look, skin: 3, hair: 2, accessory: 1 };
+    const look = { ...defaultProfile('local').look, skin: 3, hair: 2, accessory: 0 };
     const rng = mulberry32(7);
     for (let i = 0; i < 50; i++) {
       const next = shuffleLook(look, rng);
       expect(swatchIndex(OUTFIT_SWATCHES, next.outfit)).toBeGreaterThanOrEqual(0);
       expect(swatchIndex(HAIR_SWATCHES, next.hairColor)).toBeGreaterThanOrEqual(0);
-      expect({ skin: next.skin, hair: next.hair, accessory: next.accessory }).toEqual({ skin: 3, hair: 2, accessory: 1 });
+      expect({ skin: next.skin, hair: next.hair, accessory: next.accessory }).toEqual({ skin: 3, hair: 2, accessory: 0 });
       expect(next.outfit !== look.outfit || next.hairColor !== look.hairColor).toBe(true);
     }
   });

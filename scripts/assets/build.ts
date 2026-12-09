@@ -165,8 +165,11 @@ async function buildCharacter(c: CharacterBuild, opts: BuildOptions = {}): Promi
   mkdirSync(outDir, { recursive: true });
   const file = `${id}.glb`;
   await nodeIO.write(join(outDir, file), doc);
-  const profile: CharacterProfile = { file, asset: c.source, height: +height.toFixed(3), scale: +(c.targetHeight / height).toFixed(4), ...c.profile };
-  writeFileSync(join(outDir, `${id}.json`), `${JSON.stringify(profile, null, 2)}
+  // the variants of a body share one profile (P10-08); a measurement build's suffix goes on it too
+  const suffix = id.slice(c.id.length);
+  const profileId = c.profileName ? c.profileName + suffix : id;
+  const profile: CharacterProfile = { file: c.profileFile ? c.profileFile.replace(/\.glb$/, `${suffix}.glb`) : file, asset: c.source, height: +height.toFixed(3), scale: +(c.targetHeight / height).toFixed(4), ...c.profile };
+  writeFileSync(join(outDir, `${profileId}.json`), `${JSON.stringify(profile, null, 2)}
 `);
   const kb = (statSync(join(outDir, file)).size / 1024).toFixed(0);
   process.stdout.write(

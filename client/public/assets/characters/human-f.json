@@ -1,5 +1,5 @@
 {
-  "file": "human-f.glb",
+  "file": "human-f-buns.glb",
   "asset": "ubc-female",
   "height": 1.775,
   "scale": 0.8732,
@@ -33,7 +33,9 @@
     "lowerLegR": "calf_r"
   },
   "tintSlots": [
-    "top"
+    "top",
+    "skin",
+    "hair"
   ],
   "arms": {
     "typeLift": 0.35,

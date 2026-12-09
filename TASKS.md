@@ -736,8 +736,13 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   with a `.` never resolved (robot arms and held items never worked), the arm roll sign, and the bind-pose restore
   that left static clip tracks in a T-pose (the likely cause of the pale collar and waist bits, not reproduced now).
   Shots: `docs/progress/shots/p10-07-*.png`.
-- [ ] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
+- [x] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
   free pack has none).
+  Done: `core/appearance.ts` (8 skin tones, 8 hair colours, 12 shirt colours clear of the alert hue, `appearanceFor`,
+  `bossAppearance`); six models, `human-m-{parted,buzzed,beard}` and `human-f-{buns,long,buzzed}` (about 155 KB each),
+  sharing one profile per body; `_SKIN` and `_HAIR` recolour masks beside `_TINT` (ADR 0008); the Boss maps its look
+  onto the same tables; `BossLook` ranges tightened (skin 0–7, hair 0–2, accessory 0); `deltaE` moved to
+  `shared/color.ts`. No accessories (the pack has none). Shots: `docs/progress/shots/p10-08-*.png`.
 - [x] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
   Done: the library clips (since P10-01) and the retuned arm layers (P10-07).
   - [x] retuned layers (seated typing, raised hand, per-model arm tuning)

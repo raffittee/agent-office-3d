@@ -346,12 +346,19 @@ describe('rigged characters', () => {
 });
 
 describe('humans by default (P10-07)', () => {
-  it('picks the human body from the look, the robot or the capsules from the setting', async () => {
-    const { characterModelFor } = await import('./rig');
-    expect(characterModelFor('humans', 'f')).toBe('human-f');
-    expect(characterModelFor('humans', 'm')).toBe('human-m');
-    expect(characterModelFor('robots', 'f')).toBe('robot');
-    expect(characterModelFor('capsules', 'm')).toBeNull();
+  it('who works in the office: a human body from the look, with hair, skin and shirt from the seed; or the robot', async () => {
+    const { appearanceOf } = await import('./rig');
+    const agent = (look: 'f' | 'm', seed = 7) => ({ id: `a${seed}`, info: { look, seed, kind: 'main' } as never });
+    for (let seed = 1; seed <= 40; seed++) {
+      expect(appearanceOf('humans', agent('f', seed), null).model).toMatch(/^human-f-/);
+      expect(appearanceOf('humans', agent('m', seed), null).model).toMatch(/^human-m-/);
+    }
+    expect(appearanceOf('humans', agent('f'), null)).toEqual(appearanceOf('humans', agent('f'), null));
+    expect(appearanceOf('robots', agent('f'), null).model).toBe('robot');
+    // the Boss is a human wearing the owner's look
+    const boss = { skin: 1, hair: 1, hairColor: '#1d1b1a', outfit: '#2f4f6f', accessory: 0 };
+    expect(appearanceOf('humans', { id: BOSS_ID, info: { look: 'm', seed: 3, kind: 'main' } as never }, boss)).toMatchObject({ model: 'human-m-buzzed', hair: '#1d1b1a', outfit: '#2f4f6f' });
+    expect(appearanceOf('robots', { id: BOSS_ID, info: { look: 'm', seed: 3, kind: 'main' } as never }, boss).outfit).toBe('#2f4f6f');
   });
 
   it('migrates the saved Characters setting: rigged was the only rigged choice, so it becomes the new default', async () => {

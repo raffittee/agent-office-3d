@@ -101,5 +101,8 @@ the phase.
 - **P10-07/09 done** (humans by default): seated hips on the seat centre, arm layers tuned per model, robot and simple
   shapes as settings. The renderer had three latent bugs (dotted bone names, the roll sign, the bind-pose restore);
   see TASKS.md. 30 sessions: 123 draw calls; golden 162/161/111/73. Shots: `docs/progress/shots/p10-07-*.png`.
+- **P10-08 done** (appearance v2): six hair-style models, skin, hair and shirt colours from the seed, the Boss on the
+  same tables. Character GLBs total 1.08 MB with the robot (budget 3 MB); 30 sessions: 127 draw calls; golden 162/161/112/73.
+  Shots: `docs/progress/shots/p10-08-*.png`.
 - **Next after wave 3:** wave 4 = walk mode (P10-17), the trimmed director + presence + interactive tie-in
   (P10-14/15/16), HUD-first UI (P10-11); then wave 5 = visitor seams (P10-25) and perf/close (P10-18).

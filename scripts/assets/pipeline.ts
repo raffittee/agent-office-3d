@@ -257,8 +257,10 @@ export function rigidToSkinned(doc: Document): number {
 
 const IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
-const MERGED_ATTRS = ['POSITION', 'NORMAL', 'COLOR_0', '_TINT', 'JOINTS_0', 'WEIGHTS_0'] as const;
-const SIZES: Record<(typeof MERGED_ATTRS)[number], number> = { POSITION: 3, NORMAL: 3, COLOR_0: 3, _TINT: 1, JOINTS_0: 4, WEIGHTS_0: 4 };
+const BASE_ATTRS = ['POSITION', 'NORMAL', 'COLOR_0', '_TINT', 'JOINTS_0', 'WEIGHTS_0'] as const;
+const BASE_SIZES: Record<(typeof BASE_ATTRS)[number], number> = { POSITION: 3, NORMAL: 3, COLOR_0: 3, _TINT: 1, JOINTS_0: 4, WEIGHTS_0: 4 };
+/** The other custom scalar attributes a primitive carries (`_SKIN`, `_HAIR`: recolour slots, P10-08), besides `_TINT`. */
+const extraSlots = (prims: Primitive[]): string[] => [...new Set(prims.flatMap((p) => p.listSemantics()).filter((n) => n.startsWith('_') && n !== '_TINT'))].sort();
 
 /**
  * Merges every skinned primitive into one primitive on one node with one skin (one draw call per character). Joint
@@ -277,9 +279,11 @@ export function mergeSkinned(doc: Document, name = 'Character'): void {
     for (const j of p.skin.listJoints()) if (!joints.includes(j)) throw new Error(`skins don't share joint ${j.getName()}`);
     if (p.prim.listTargets().length) throw new Error('drop morph targets before merging');
   }
+  const attrs: string[] = [...BASE_ATTRS, ...extraSlots(prims.map((p) => p.prim))];
+  const sizeOf = (a: string) => BASE_SIZES[a as (typeof BASE_ATTRS)[number]] ?? 1;
   const count = prims.reduce((s, p) => s + p.prim.getAttribute('POSITION')!.getCount(), 0);
   const indexCount = prims.reduce((s, p) => s + (p.prim.getIndices()?.getCount() ?? p.prim.getAttribute('POSITION')!.getCount()), 0);
-  const out = Object.fromEntries(MERGED_ATTRS.map((a) => [a, a === 'JOINTS_0' ? new Uint16Array(count * 4) : new Float32Array(count * SIZES[a])])) as Record<(typeof MERGED_ATTRS)[number], Float32Array | Uint16Array>;
+  const out = Object.fromEntries(attrs.map((a) => [a, a === 'JOINTS_0' ? new Uint16Array(count * 4) : new Float32Array(count * sizeOf(a))])) as Record<string, Float32Array | Uint16Array>;
   const indices = new Uint32Array(indexCount);
   let base = 0;
   let ib = 0;
@@ -287,12 +291,12 @@ export function mergeSkinned(doc: Document, name = 'Character'): void {
   for (const { prim, skin: s } of prims) {
     const n = prim.getAttribute('POSITION')!.getCount();
     const local = s.listJoints().map((j) => joints.indexOf(j));
-    for (const a of MERGED_ATTRS) {
+    for (const a of attrs) {
       const acc = prim.getAttribute(a);
-      const size = SIZES[a];
+      const size = sizeOf(a);
       for (let i = 0; i < n; i++) {
-        const v = acc ? acc.getElement(i, el) : a === '_TINT' ? [0] : a === 'COLOR_0' ? [1, 1, 1] : a === 'WEIGHTS_0' ? [1, 0, 0, 0] : [0, 0, 0, 0];
-        for (let k = 0; k < size; k++) out[a][(base + i) * size + k] = a === 'JOINTS_0' ? (local[v[k] ?? 0] ?? 0) : (v[k] ?? 0);
+        const v = acc ? acc.getElement(i, el) : a === 'COLOR_0' ? [1, 1, 1] : a === 'WEIGHTS_0' ? [1, 0, 0, 0] : [0, 0, 0, 0];
+        for (let k = 0; k < size; k++) out[a]![(base + i) * size + k] = a === 'JOINTS_0' ? (local[v[k] ?? 0] ?? 0) : (v[k] ?? 0);
       }
     }
     const idx = prim.getIndices();
@@ -302,7 +306,7 @@ export function mergeSkinned(doc: Document, name = 'Character'): void {
   }
   const buffer = doc.getRoot().listBuffers()[0]!;
   const prim = doc.createPrimitive().setMaterial(prims[0]!.prim.getMaterial());
-  for (const a of MERGED_ATTRS) prim.setAttribute(a, doc.createAccessor().setType(SIZES[a] === 1 ? 'SCALAR' : SIZES[a] === 3 ? 'VEC3' : 'VEC4').setArray(out[a]).setBuffer(buffer));
+  for (const a of attrs) prim.setAttribute(a, doc.createAccessor().setType(sizeOf(a) === 1 ? 'SCALAR' : sizeOf(a) === 3 ? 'VEC3' : 'VEC4').setArray(out[a]!).setBuffer(buffer));
   prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(base > 65535 ? indices : new Uint16Array(indices)).setBuffer(buffer));
   const mesh = doc.createMesh(name).addPrimitive(prim);
   const node = doc.createNode(name).setMesh(mesh).setSkin(skin);
@@ -340,6 +344,16 @@ export interface RegionBakeOptions {
   clothes?: { material: RegExp; joints: [RegExp, string][] };
   /** Regions marked 1 in `_TINT`: recoloured per character by its seed. */
   tint?: string[];
+  /**
+   * More recolour slots (P10-08), each its own scalar attribute: `{ _SKIN: ['skin'], _HAIR: ['hair'] }` marks those
+   * regions 1 in that attribute (0 elsewhere). The renderer multiplies each slot by a colour.
+   */
+  slots?: Record<string, string[]>;
+  /**
+   * The colour a region is baked as, when it differs from the one its texels are classified by (region → '#rrggbb'):
+   * a recoloured slot ships neutral, so the renderer's tone multiplies cleanly.
+   */
+  paint?: Record<string, string>;
 }
 
 const srgbToLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -364,6 +378,9 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
   const srgb = Object.fromEntries(names.map((n) => [n, hexColor(regions[n]!)]));
   for (const [, list] of opts.materials ?? []) for (const r of list) if (!srgb[r]) throw new Error(`unknown region ${r}`);
   for (const [, r] of opts.clothes?.joints ?? []) if (!srgb[r]) throw new Error(`unknown region ${r}`);
+  for (const list of Object.values(opts.slots ?? {})) for (const r of list) if (!srgb[r]) throw new Error(`unknown region ${r}`);
+  for (const r of Object.keys(opts.paint ?? {})) if (!srgb[r]) throw new Error(`unknown region ${r}`);
+  const painted = (r: string) => hexColor(opts.paint?.[r] ?? regions[r]!);
   const buffer = root.listBuffers()[0] ?? doc.createBuffer();
   const shared = doc.createMaterial(materialName).setBaseColorFactor([1, 1, 1, 1]).setRoughnessFactor(0.8).setMetallicFactor(0);
   const oldMaterials = new Set(root.listMaterials().filter((m) => m !== shared));
@@ -430,10 +447,14 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
         vertexRegion[i] = region!;
       }
       for (const sem of prim.listSemantics()) if (/^(TEXCOORD_|COLOR_|TANGENT)/.test(sem)) prim.setAttribute(sem, null);
-      splitByRegion(doc, prim, vertexRegion, (region) => {
-        const p = srgb[region]!;
+      splitByRegion(doc, prim, vertexRegion, Object.keys(opts.slots ?? {}), (region) => {
+        const p = painted(region);
         counts[region]!++;
-        return { color: [srgbToLinear(p[0] / 255), srgbToLinear(p[1] / 255), srgbToLinear(p[2] / 255)], tint: opts.tint?.includes(region) ? 1 : 0 };
+        return {
+          color: [srgbToLinear(p[0] / 255), srgbToLinear(p[1] / 255), srgbToLinear(p[2] / 255)],
+          tint: opts.tint?.includes(region) ? 1 : 0,
+          slots: Object.fromEntries(Object.entries(opts.slots ?? {}).map(([name, list]) => [name, list.includes(region) ? 1 : 0])),
+        };
       });
       prim.setMaterial(shared);
     }
@@ -446,9 +467,10 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
 /**
  * Gives every triangle one region (the one most of its corners have; the first corner's on a three-way tie) and
  * splits the vertices where regions meet, so a colour or the `_TINT` mask never blends across a triangle: a shirt
- * edge stays a hard line instead of a smear between the tinted and untinted colours. Writes COLOR_0 and `_TINT`.
+ * edge stays a hard line instead of a smear between the tinted and untinted colours. Writes COLOR_0, `_TINT` and the
+ * extra `slotNames` attributes.
  */
-function splitByRegion(doc: Document, prim: Primitive, vertexRegion: string[], look: (region: string) => { color: number[]; tint: number }): void {
+function splitByRegion(doc: Document, prim: Primitive, vertexRegion: string[], slotNames: string[], look: (region: string) => { color: number[]; tint: number; slots: Record<string, number> }): void {
   const n = vertexRegion.length;
   const idx = prim.getIndices();
   const corners = idx ? Array.from({ length: idx.getCount() }, (_, i) => idx.getScalar(i)) : Array.from({ length: n }, (_, i) => i);
@@ -485,13 +507,16 @@ function splitByRegion(doc: Document, prim: Primitive, vertexRegion: string[], l
   }
   const colors = new Float32Array(source.length * 3);
   const tint = new Float32Array(source.length);
+  const slots = Object.fromEntries(slotNames.map((n) => [n, new Float32Array(source.length)]));
   regionOf.forEach((r, i) => {
     const l = look(r);
     colors.set(l.color, i * 3);
     tint[i] = l.tint;
+    for (const n of slotNames) slots[n]![i] = l.slots[n] ?? 0;
   });
   prim.setAttribute('COLOR_0', doc.createAccessor().setType('VEC3').setArray(colors).setBuffer(buffer));
   prim.setAttribute('_TINT', doc.createAccessor().setType('SCALAR').setArray(tint).setBuffer(buffer));
+  for (const n of slotNames) prim.setAttribute(n, doc.createAccessor().setType('SCALAR').setArray(slots[n]!).setBuffer(buffer));
   prim.setIndices(doc.createAccessor().setType('SCALAR').setArray(out).setBuffer(buffer));
 }
 
@@ -535,11 +560,13 @@ export function attachToBone(doc: Document, partDoc: Document, boneName: string)
       const nor = prim.getAttribute('NORMAL');
       const col = prim.getAttribute('COLOR_0');
       const tin = prim.getAttribute('_TINT');
+      const extras = prim.listSemantics().filter((a) => a.startsWith('_') && a !== '_TINT');
       const n = pos.getCount();
       const P = new Float32Array(n * 3);
       const Nn = new Float32Array(n * 3);
       const C = new Float32Array(n * 3).fill(1);
       const T = new Float32Array(n);
+      const X = extras.map(() => new Float32Array(n));
       const el: number[] = [];
       for (let i = 0; i < n; i++) {
         P.set(apply(M, pos.getElement(i, el), 1), i * 3);
@@ -550,6 +577,7 @@ export function attachToBone(doc: Document, partDoc: Document, boneName: string)
         }
         if (col) C.set(col.getElement(i, el).slice(0, 3), i * 3);
         if (tin) T[i] = tin.getScalar(i);
+        for (const [k, a] of extras.entries()) X[k]![i] = prim.getAttribute(a)!.getScalar(i);
       }
       const acc = (type: 'SCALAR' | 'VEC3' | 'VEC4', arr: Float32Array | Uint16Array | Uint32Array) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
       const p = doc.createPrimitive().setMaterial(material);
@@ -557,6 +585,7 @@ export function attachToBone(doc: Document, partDoc: Document, boneName: string)
       if (nor) p.setAttribute('NORMAL', acc('VEC3', Nn));
       p.setAttribute('COLOR_0', acc('VEC3', C));
       p.setAttribute('_TINT', acc('SCALAR', T));
+      for (const [k, a] of extras.entries()) p.setAttribute(a, acc('SCALAR', X[k]!));
       p.setAttribute('JOINTS_0', acc('VEC4', new Uint16Array(n * 4).map((_, k) => (k % 4 === 0 ? jb : 0))));
       p.setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array(n * 4).map((_, k) => (k % 4 === 0 ? 1 : 0))));
       const idx = prim.getIndices();

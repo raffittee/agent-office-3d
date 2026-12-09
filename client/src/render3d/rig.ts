@@ -2,20 +2,23 @@
 // AnimationMixer with crossfades between base clips, procedural pose layers for what the clips lack (typing, raised
 // hand while seated, sleep, popcorn…), a per-character tint from the seed, and instanced attachments (provider badge,
 // subagent lanyard, held items) placed from bone matrices so they cost a fixed number of draw calls. The Boss's tint is
-// the owner's outfit, and it wears no badge (P10-13). Several models can share one view: each character gets the one
-// `pick` names (P10-07: the human body from its look), and each model's profile tunes the seat and the arm layers.
+// the owner's outfit, and it wears no badge (P10-13). Several models can share one view: each character gets the one its
+// Appearance names (P10-07/08: body and hair style from the seed), and each model's profile tunes the seat and the arm
+// layers. Three recolour slots per model, by vertex mask: the shirt (`_tint`), the skin (`_skin`) and the hair (`_hair`).
 // Reads the sim's characters; never writes them. Falls back to capsule people (characters.ts) until the model loads.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DEFAULT_ARMS, type ArmTuning, type CharacterProfile, type RigBone, type RigClip } from '../../../shared/character-profile';
-import type { CharacterSetting } from '../core/options';
+import type { Appearance } from '../core/appearance';
+import { bossAppearance, humanModels, appearanceFor } from '../core/appearance';
+import type { BossLook } from '../../../shared/profile';
 import type { Character } from '../core/sim/character';
 import { SEAT_FOOT_DY } from '../core/layout/builder';
 import { TILE, type HeldItem, type Pose } from '../core/vocab';
 import { BOSS_ID } from '../core/boss/ids';
-import { characterColors, dirYaw, isSeatedPose, poseRig, SEAT_Y, turnTowards, wearsBadge, type BossPaint } from './pose';
+import { characterColors, dirYaw, isSeatedPose, poseRig, SEAT_Y, turnTowards, wearsBadge } from './pose';
 import { addRim, type RimUniform } from './rim';
 import { mx, mz } from './units';
 
@@ -24,21 +27,36 @@ export interface RigModel {
   profile: CharacterProfile;
 }
 
-/** Loads a character profile and its GLB (meshopt-compressed). */
-export async function loadRigModel(base: string, id: string): Promise<RigModel> {
-  const res = await fetch(`${base}/${id}.json`);
-  if (!res.ok) throw new Error(`character profile ${id}: HTTP ${res.status}`);
+/**
+ * Loads a character's GLB (meshopt-compressed) and its profile. The hair-style variants of a body share one profile:
+ * `loadRigModel(base, 'human-m-beard', 'human-m')` reads `human-m.json` and `human-m-beard.glb`.
+ */
+export async function loadRigModel(base: string, id: string, profileId = id): Promise<RigModel> {
+  const res = await fetch(`${base}/${profileId}.json`);
+  if (!res.ok) throw new Error(`character profile ${profileId}: HTTP ${res.status}`);
   const profile = (await res.json()) as CharacterProfile;
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(`${base}/${profile.file}`);
+  const gltf = await loader.loadAsync(`${base}/${profileId === id ? profile.file : `${id}.glb`}`);
   return { gltf, profile };
 }
 
-/** The model a character is drawn with (P10-07): the human body from its look, the robot, or none (capsules). */
-export function characterModelFor(setting: CharacterSetting, look: 'f' | 'm'): string | null {
-  if (setting === 'capsules') return null;
-  if (setting === 'robots') return 'robot';
-  return look === 'f' ? 'human-f' : 'human-m';
+/** The models to load for the rigged settings: model id → the profile it shares. */
+export const RIG_MODELS: Record<'humans' | 'robots', Record<string, string>> = {
+  humans: Object.fromEntries(humanModels().map((m) => [m, m.replace(/-[a-z]+$/, '')])),
+  robots: { robot: 'robot' },
+};
+
+/**
+ * Who a character is (P10-08), for the rigged settings. Humans: from the seed, or the owner's look for the Boss.
+ * Robots: the one model, with the seed's shirt colour as before (the Boss wears the owner's outfit).
+ */
+export function appearanceOf(setting: 'humans' | 'robots', c: Pick<Character, 'id' | 'info'>, boss: BossLook | null): Appearance {
+  if (setting === 'robots') {
+    const shirt = characterColors(c.id, c.info.seed, c.info.kind === 'sub', boss ? { outfit: boss.outfit, hairColor: boss.hairColor } : null).shirt;
+    return { model: 'robot', skin: '#ffffff', hair: '#ffffff', outfit: shirt };
+  }
+  const models = humanModels();
+  return c.id === BOSS_ID && boss ? bossAppearance(boss, models) : appearanceFor(c.info.seed, c.info.look, models);
 }
 
 /**
@@ -98,23 +116,38 @@ export function layersFor(pose: Pose, base: RigClip): { arms: boolean; head: boo
   return { arms: pose !== 'stand' && pose !== 'sit', head: true, lean: true };
 }
 
-const TINT_VERT = /* glsl */ `
-attribute float _tint;
-varying float vTint;
-`;
+/** The recolour slots a character wears: the shirt (the robot has only this one), the skin and the hair. */
+interface Slots {
+  top: THREE.Color;
+  skin: THREE.Color;
+  hair: THREE.Color;
+}
 
-/** One material per character: vertex colors, with the `_tint` mask recolored by `uTint`. */
-function tintedMaterial(base: THREE.Material, tint: THREE.Color, rim: RimUniform): THREE.MeshLambertMaterial {
+/**
+ * One material per character: vertex colors, with the masks recolored by the slot colours. `_tint` = the shirt;
+ * `_skin` and `_hair` (the humans' extra masks) only when the model has them. Regions are disjoint and flat per
+ * triangle, so the slots never blend.
+ */
+function tintedMaterial(base: THREE.Material, slots: Slots, rim: RimUniform, masks: boolean): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   if ('color' in base && base.color instanceof THREE.Color) m.color.copy(base.color);
-  const uTint = { value: tint };
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uTint = uTint;
-    shader.vertexShader = TINT_VERT + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vTint = _tint;');
+    shader.uniforms.uTint = { value: slots.top };
+    shader.uniforms.uSkin = { value: slots.skin };
+    shader.uniforms.uHair = { value: slots.hair };
+    shader.vertexShader =
+      `attribute float _tint;\n${masks ? 'attribute float _skin;\nattribute float _hair;\nvarying vec3 vSlots;\n' : 'varying float vTint;\n'}` +
+      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n ${masks ? 'vSlots = vec3(_tint, _skin, _hair);' : 'vTint = _tint;'}`);
     shader.fragmentShader =
-      'uniform vec3 uTint;\nvarying float vTint;\n' + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), uTint, vTint);');
+      `uniform vec3 uTint;\n${masks ? 'uniform vec3 uSkin;\nuniform vec3 uHair;\nvarying vec3 vSlots;\n' : 'varying float vTint;\n'}` +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        masks
+          ? '#include <color_fragment>\n diffuseColor.rgb *= mix(mix(mix(vec3(1.0), uTint, vSlots.x), uSkin, vSlots.y), uHair, vSlots.z);'
+          : '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), uTint, vTint);',
+      );
   };
-  m.customProgramCacheKey = () => 'agent-office-tint';
+  m.customProgramCacheKey = () => (masks ? 'agent-office-tint-slots' : 'agent-office-tint');
   // the night rim light (rim.ts): one more term in the same shader, still one material per character
   addRim(m, rim);
   return m;
@@ -136,8 +169,8 @@ interface Rigged {
   clip: Map<THREE.Bone, THREE.Quaternion>;
   yaw: number;
   material: THREE.MeshLambertMaterial;
-  /** The colour of the `_tint` slot (the shirt or top), live in the shader. */
-  tint: THREE.Color;
+  /** The colours of the recolour slots (the shirt, the skin, the hair), live in the shader. */
+  slots: Slots;
   /** The material's own color, and the day/night gain last applied to it. */
   base: THREE.Color;
   gain: number;
@@ -222,24 +255,29 @@ export class RigView {
   }
   /** The sun casts shadows: characters cast them (set before the first sync). */
   castShadows = false;
-  /** The owner's colours for the Boss (null until the profile loads). */
-  private bossPaint: BossPaint | null = null;
   private readonly fallback: RigModel;
 
-  /** The Boss's outfit changed: retint it in place (the rigged models have one tint slot, so hair stays as modelled). */
-  setBossLook(paint: BossPaint | null): void {
-    this.bossPaint = paint;
-    const r = this.chars.get(BOSS_ID);
-    if (r && paint) r.tint.set(paint.outfit);
+  /**
+   * Draws a character again from scratch on the next sync (its appearance changed: the Boss's look, P10-13). Its
+   * model may differ (a hair style is a model), so it isn't retinted in place.
+   */
+  invalidate(id: string): void {
+    const r = this.chars.get(id);
+    if (!r) return;
+    this.root.remove(r.root);
+    r.mixer.stopAllAction();
+    r.material.dispose();
+    this.chars.delete(id);
   }
 
   /**
-   * `models` by id, and `pick`, which names a character's model (an id missing from `models` falls back to the first
-   * one). A character keeps the model it was created with.
+   * `models` by id, and `appearance`, which says who a character is: the model (an id missing from `models` falls
+   * back to the first one) and the skin, hair and shirt colours. A character keeps what it was created with until
+   * `invalidate`.
    */
   constructor(
     readonly models: ReadonlyMap<string, RigModel>,
-    private readonly pick: (c: Character) => string,
+    private readonly appearance: (c: Character) => Appearance,
   ) {
     const first = models.values().next().value;
     if (!first) throw new Error('RigView needs a model');
@@ -278,17 +316,18 @@ export class RigView {
 
   /** The model a character is (or will be) drawn with. */
   model(c: Character): RigModel {
-    return this.chars.get(c.id)?.model ?? this.models.get(this.pick(c)) ?? this.fallback;
+    return this.chars.get(c.id)?.model ?? this.models.get(this.appearance(c).model) ?? this.fallback;
   }
 
   /** A character's current colours ('#rrggbb'), or null when it isn't drawn here. */
-  paintOf(id: string): { top: string } | null {
+  paintOf(id: string): { top: string; skin: string; hair: string } | null {
     const r = this.chars.get(id);
-    return r ? { top: `#${r.tint.getHexString()}` } : null;
+    return r ? { top: `#${r.slots.top.getHexString()}`, skin: `#${r.slots.skin.getHexString()}`, hair: `#${r.slots.hair.getHexString()}` } : null;
   }
 
   private create(c: Character): Rigged {
-    const model = this.model(c);
+    const look = this.appearance(c);
+    const model = this.models.get(look.model) ?? this.fallback;
     const { gltf, profile } = model;
     const root = cloneSkinned(gltf.scene);
     root.name = c.id;
@@ -298,9 +337,8 @@ export class RigView {
     });
     if (!mesh) throw new Error('character model has no skinned mesh');
     const sm = mesh as THREE.SkinnedMesh;
-    const look = characterColors(c.id, c.info.seed, c.info.kind === 'sub', this.bossPaint);
-    const tint = new THREE.Color(look.shirt);
-    const material = tintedMaterial(sm.material as THREE.Material, tint, this.rimUniform);
+    const slots: Slots = { top: new THREE.Color(look.outfit), skin: new THREE.Color(look.skin), hair: new THREE.Color(look.hair) };
+    const material = tintedMaterial(sm.material as THREE.Material, slots, this.rimUniform, sm.geometry.hasAttribute('_skin'));
     sm.material = material;
     sm.frustumCulled = false;
     sm.castShadow = this.castShadows;
@@ -327,7 +365,7 @@ export class RigView {
     this.root.add(root);
     const clip = new Map<THREE.Bone, THREE.Quaternion>();
     for (const b of Object.values(bones)) if (b) clip.set(b, b.quaternion.clone());
-    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, tint, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
+    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, slots, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
   }
 
   private play(r: Rigged, clip: RigClip): void {

@@ -141,6 +141,12 @@ export interface CharacterBuild {
   anim?: { source: string } & RetargetOptions;
   /** Triangle target for decimation (none = keep the model's own). */
   triangles?: number;
+  /**
+   * Several builds can share one profile (the hair-style variants of a body, P10-08): the profile's name (default: the
+   * build's id) and the GLB its `file` names (default: this build's own).
+   */
+  profileName?: string;
+  profileFile?: string;
 }
 
 // ---------------------------------------------------------------- human characters (P10-01 spike, ADR 0008)
@@ -176,9 +182,32 @@ const UAL_TO_UBC: Record<string, string> = {
 
 /**
  * Palette regions (sRGB). `top` is near white because the renderer multiplies it by each character's shirt colour
- * (`_TINT`); the others are fixed in the spike (P10-07 varies skin, hair and trousers).
+ * (`_TINT`). `skin` and `hair` are classified by these colours but baked white (HUMAN_PAINT), and recoloured per
+ * character by `_SKIN` and `_HAIR` (P10-08). Trousers, shoes and eyes stay as they are.
  */
 const HUMAN_REGIONS = { skin: '#c99a76', hair: '#4b3527', top: '#e6e6e6', bottom: '#3b4252', shoes: '#2a2624', eyes: '#2f2622', sclera: '#e9e4dc' };
+
+/** Skin and hair ship neutral and are recoloured per character by their own slot (`_SKIN`, `_HAIR`; render3d/rig.ts). */
+const HUMAN_PAINT = { skin: '#ffffff', hair: '#ffffff' };
+const HUMAN_SLOTS = { _SKIN: ['skin'], _HAIR: ['hair'] };
+
+/**
+ * The hair styles built for each body (the pack's own names), so the variants are `human-m-parted`, `human-m-buzzed`,
+ * `human-m-beard`, `human-f-buns`, `human-f-long` and `human-f-buzzed`. core/appearance.ts HAIR_STYLES lists the same
+ * styles (test/assets.test.ts checks the committed files). The first style of a body is the one its profile names.
+ */
+const HAIR_STYLES = {
+  m: [
+    ['parted', 'Hair_SimpleParted.gltf'],
+    ['buzzed', 'Hair_Buzzed.gltf'],
+    ['beard', 'Hair_Beard.gltf'],
+  ],
+  f: [
+    ['buns', 'Hair_Buns.gltf'],
+    ['long', 'Hair_Long.gltf'],
+    ['buzzed', 'Hair_BuzzedFemale.gltf'],
+  ],
+} as const;
 
 /**
  * Humans are 1.55 m tall in the office (P10-07): at the spike's 1.75 m the desks (0.75 m) looked low, and 1.55 m keeps
@@ -196,9 +225,11 @@ const HUMAN_ARMS = { typeLift: 0.35, raiseLift: 1, elbow: 0.5, raiseElbow: -1 };
  * `seat` (P10-07): measured on the built model at HUMAN_HEIGHT (test/characters.test.ts checks it): the sit clip puts
  * the hips this far behind the root, and lifting the root by `up` puts the seat of the trousers on a 0.46 m seat.
  */
-function human(id: string, source: string, hair: string, body: RegExp, seat: { back: number; up: number }): CharacterBuild {
+function human(body: 'm' | 'f', style: string, hair: string, source: string, bodyMaterial: RegExp, seat: { back: number; up: number }): CharacterBuild {
   return {
-    id,
+    id: `human-${body}-${style}`,
+    profileName: `human-${body}`,
+    profileFile: `human-${body}-${HAIR_STYLES[body][0][0]}.glb`,
     source,
     keepJoint: (name) => !HUMAN_DROP.test(name),
     targetHeight: HUMAN_HEIGHT,
@@ -208,11 +239,11 @@ function human(id: string, source: string, hair: string, body: RegExp, seat: { b
       materials: [
         [/^MI_Hair/, ['hair']],
         [/^MI_Eyes/, ['eyes', 'sclera']],
-        [body, ['skin', 'bottom']],
+        [bodyMaterial, ['skin', 'bottom']],
       ],
       // long sleeves and trousers; neck, head and hands stay skin
       clothes: {
-        material: body,
+        material: bodyMaterial,
         joints: [
           [/^(spine_|clavicle_|upperarm_|lowerarm_)/, 'top'],
           [/^(pelvis|thigh_|calf_)/, 'bottom'],
@@ -220,6 +251,8 @@ function human(id: string, source: string, hair: string, body: RegExp, seat: { b
         ],
       },
       tint: ['top'],
+      slots: HUMAN_SLOTS,
+      paint: HUMAN_PAINT,
     },
     hair: { source: 'ubc-hair', file: hair, bone: 'Head' },
     anim: {
@@ -248,7 +281,7 @@ function human(id: string, source: string, hair: string, body: RegExp, seat: { b
         upperLegR: 'thigh_r',
         lowerLegR: 'calf_r',
       },
-      tintSlots: ['top'],
+      tintSlots: ['top', 'skin', 'hair'],
       arms: HUMAN_ARMS,
     },
   };
@@ -287,6 +320,6 @@ export const CHARACTERS: CharacterBuild[] = [
       tintSlots: ['Main'],
     },
   },
-  human('human-m', 'ubc-male', 'Hair_SimpleParted.gltf', /Superhero_Male/, { back: 0.285, up: 0.04 }),
-  human('human-f', 'ubc-female', 'Hair_Buns.gltf', /Superhero_Female/, { back: 0.29, up: 0.04 }),
+  ...HAIR_STYLES.m.map(([style, file]) => human('m', style, file, 'ubc-male', /Superhero_Male/, { back: 0.285, up: 0.04 })),
+  ...HAIR_STYLES.f.map(([style, file]) => human('f', style, file, 'ubc-female', /Superhero_Female/, { back: 0.29, up: 0.04 })),
 ];

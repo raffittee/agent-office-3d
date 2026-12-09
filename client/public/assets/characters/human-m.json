@@ -1,5 +1,5 @@
 {
-  "file": "human-m.glb",
+  "file": "human-m-parted.glb",
   "asset": "ubc-male",
   "height": 1.82,
   "scale": 0.8518,
@@ -33,7 +33,9 @@
     "lowerLegR": "calf_r"
   },
   "tintSlots": [
-    "top"
+    "top",
+    "skin",
+    "hair"
   ],
   "arms": {
     "typeLift": 0.35,

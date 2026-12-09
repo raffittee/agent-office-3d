@@ -4,7 +4,7 @@
 // The validator is strict: unknown fields are rejected, so a hand-edited file with extra keys reads as "repaired"
 // and a PUT can't smuggle anything else (an email, say) into the file.
 
-/** The Boss's look. Indices point into P10-08's appearance tables; colours are '#rrggbb'. */
+/** The Boss's look. Indices point into P10-08's appearance tables (client/src/core/appearance.ts); colours are '#rrggbb'. */
 export interface BossLook {
   skin: number;
   hair: number;
@@ -24,8 +24,12 @@ export interface Profile {
 export const PROFILE_MAX_BYTES = 4096;
 /** Longest name, in characters (code points). */
 export const NAME_MAX = 32;
-/** Look indices are small non-negative integers (the appearance tables are short). */
-export const LOOK_INDEX_MAX = 63;
+/** The appearance tables' sizes (client/src/core/appearance.ts tests that they match): skin tones, hair styles per body. */
+export const SKIN_COUNT = 8;
+export const HAIR_STYLE_COUNT = 3;
+/** There are no accessories yet (v2 has no outfits or dress codes): index 0 only, "none". */
+export const ACCESSORY_COUNT = 1;
+const LOOK_COUNTS = { skin: SKIN_COUNT, hair: HAIR_STYLE_COUNT, accessory: ACCESSORY_COUNT } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -70,7 +74,8 @@ export function validateProfile(x: unknown): { ok: true; value: Profile } | { ok
   if (extraLook !== undefined) return fail(`unknown look field: ${extraLook.slice(0, 40)}`);
   for (const k of INDEX_KEYS) {
     const n = look[k];
-    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > LOOK_INDEX_MAX) return fail(`look.${k} must be an integer from 0 to ${LOOK_INDEX_MAX}`);
+    const max = LOOK_COUNTS[k] - 1;
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > max) return fail(`look.${k} must be an integer from 0 to ${max}`);
   }
   for (const k of COLOR_KEYS) {
     const c = look[k];

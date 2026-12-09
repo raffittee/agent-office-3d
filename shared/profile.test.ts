@@ -40,6 +40,9 @@ describe('validateProfile', () => {
     ['a negative index', { ...valid(), look: { ...valid().look, skin: -1 } }],
     ['a fractional index', { ...valid(), look: { ...valid().look, hair: 1.5 } }],
     ['a huge index', { ...valid(), look: { ...valid().look, accessory: 1e9 } }],
+    ['a skin past the eight tones', { ...valid(), look: { ...valid().look, skin: 8 } }],
+    ['a hair style past the three styles', { ...valid(), look: { ...valid().look, hair: 3 } }],
+    ['an accessory (there are none)', { ...valid(), look: { ...valid().look, accessory: 1 } }],
     ['an unknown top-level field', { ...valid(), email: 'me@example.com' }],
     ['an unknown look field', { ...valid(), look: { ...valid().look, hat: 1 } }],
   ])('rejects %s', (_label, input) => {

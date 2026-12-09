@@ -25,7 +25,7 @@ The spike found three things the plan didn't assume:
 1. **Humans pass at 6k triangles and become P10-07's input.** At 30 sessions: 155 draw calls (robot 163); 5,997
    triangles per character (1.85× the robot's 3,237); scene triangles 1.45× per character on screen; 23 joints;
    1 material; no textures; 155 KB. At 8k the per-character ratio is 2.47×, over budget.
-2. **The pipeline builds humans from the local pack** (`npm run assets:build -- human-m human-f`):
+2. **The pipeline builds humans from the local pack** (`npm run assets:build -- human-m-parted human-f-buns …`, one build per body and hair style):
    - it verifies the pack and reads only pinned files, dropping broken image references;
    - it bakes textures into **palette regions** (skin, hair, top, bottom, shoes, eyes, sclera), one region per
      triangle. Texels snap to the regions their material allows, and **clothes are painted by dominant joint**. `top`
@@ -49,4 +49,17 @@ The spike found three things the plan didn't assume:
   OpenGameArt (`npm run assets:fetch -- universal-animation-library`, pinned). The committed GLBs are the source of
   truth for everyone else.
 - The UAL's paid tier or FBX builds would need a different reader; only the Godot GLB is supported.
-- fps on a real GPU is still to be measured by the owner (`/?humans=1&stats=1`).
+- fps on a real GPU is still to be measured by the owner (`/?stats=1`; `?robots=1` for the comparison).
+
+### Consequences added by P10-08 (appearance v2)
+
+- **Variety is body × hair style × skin × hair colour × shirt.** Six models (`human-m-{parted,buzzed,beard}`,
+  `human-f-{buns,long,buzzed}`, about 155 KB each, 0.9 MB in all), each still one draw call; the two bodies share
+  one profile each (`human-m.json`, `human-f.json`). `core/appearance.ts` picks from the seed; the Boss maps its
+  profile's look onto the same tables.
+- **Recolour slots are three scalar vertex masks**, `_TINT` (shirt), `_SKIN` and `_HAIR`, flat per triangle and baked
+  neutral (skin and hair white); the shader multiplies each mask by its colour. Chosen over separate materials (that
+  breaks the 1-draw-call rule) and over one packed `VEC3` mask (that changes every pipeline step and rebuilds the
+  robot). A model without `_SKIN`/`_HAIR` (the robot) gets the one-mask shader. `test/assets.test.ts` checks that no
+  triangle mixes slots.
+- The "beard" style is the pack's beard-only model: it reads as a bald head with a beard.

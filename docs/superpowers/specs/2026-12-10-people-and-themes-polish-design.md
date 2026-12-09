@@ -160,3 +160,54 @@ Slices 1–3 share `rig.ts` and the pipeline, so they run in one engineer, in or
 - How the clip's nominal speed is measured.
 - Which colour and material changes each theme needs: the builder looks at the shots and decides, within each pack's
   character.
+
+## Review changes (Engineer review, 2026-12-10)
+
+Applied as the Engineer recommended; where this section and the text above differ, this section wins.
+
+- **R1 Blink is colour only.** No vertical squash (it would run before skinning and the mesh has no per-eye centre).
+  `_BLINK: ['eyes', 'sclera']` joins `HUMAN_SLOTS`; the shader does `mix(color, skin * 0.9, blink)`; `_blink` (GLTFLoader
+  lower-cases custom attributes) widens `vSlots` to vec4; bump `customProgramCacheKey`. Eyebrows use the hair material,
+  so they stay. **Check first** with a close-up that a blink is visible in the isometric view; if it isn't visible at
+  overview zoom, say so in the commit and keep it (it shows at close zoom and in the drawer view).
+- **R2 Blink timing is stateful.** A per-character `BlinkState` driven by `dt` (not a pure `blinkAt(seed, t)`, which
+  can't keep gaps to 2.5–6 s); uses `reducedMotion()` from `client/src/a11y.ts`; updates the uniform only when the
+  character is on screen; `sleep` keeps the eyes closed.
+- **R3 Stride speeds are set, not measured in `build.ts`** (there's no animation evaluator there). The constants live
+  in `sources.ts` in **office metres** (clip speed × `profile.scale`, and the subagent's 0.86 scale is applied at
+  runtime). A test measures the real clip with the three mixer, as `test/characters.test.ts` does, and asserts the
+  constants within 10%. Sim speeds: `WALK_SPEED` 1.6 m/s, `RUN_SPEED` 3 m/s, `speedK` 0.92–1.08, some errands 0.8×.
+- **R4 Ground speed from position deltas** with a teleport guard (skip a sample when the step is far above
+  `RUN_SPEED * dt`, or after `placeAtTile` / an elevator move), smoothing, and use of `r.pending` instead of `dt` for
+  the off-screen quarter-rate update. `timeScale` applies to walk and run actions only, and `play()` (`rig.ts:371`)
+  resets it to 1 so crossfades don't pop.
+- **R5 One asset rebuild.** All six human GLBs are rebuilt once, with the beard variants and `_BLINK` together. Tests
+  that skip missing GLBs (`assets.test.ts:~508, ~522`) must assert the files exist, and the mask loop (~525) gets
+  `_BLINK`.
+- **R6 Profile name.** `human-m-parted-beard` must still map to the `human-m` profile: replace the regex in
+  `rig.ts:45` (`RIG_MODELS`) and `test/characters.test.ts:104` with a `^human-[mf]` match, and fix the comment at
+  `rig.ts:32`.
+- **R7 Replace every `human-m-beard` reference:** `sources.ts`, `appearance.ts`, `appearance.test.ts` (line ~76 pins
+  a seed), `assets.test.ts`, `characters.test.ts`, `ASSETS.md`, ADR 0008, `TASKS.md`.
+- **R8 Hair counts per body.** `HAIR_STYLE_COUNT` (`shared/profile.ts`) is shared today; make it per body (`m` 4,
+  `f` 3) and keep `LOOK_COUNTS` driving the Boss `hair` validation (0–3 is the loosest valid range; a female Boss isn't
+  possible today). Existing seeds change hairstyle (3 → 4 male models reshuffles the pick); that's accepted (our call),
+  and the pinned test is updated. An old Boss `hair: 2` becomes the first beard variant.
+- **R9 Themes.**
+  - `GOLDEN` in `scripts/shot.mjs` becomes `GOLDEN_BY_THEME`, and `--golden` loops all five themes with
+    `?theme=<id>`. Measure current means first, then set each floor to the mean minus a margin (modern keeps 140 / 140 /
+    90 / 55).
+  - `client/src/themes/themes.test.ts` pins colours (industrial floor/wall/practical/kit, startup chair…): update them
+    deliberately with the retune, and check `seasonal.test.ts` and `rooms-building.test.ts` (both mention cabin).
+  - Cabin isn't in the `themes.test.ts` pack list: add it, and keep its `/preview.html?theme=cabin` shot in the review
+    surface.
+  - Thumbnails (`themes/<id>/thumb.png`, `npm run shot -- --thumbs`) are regenerated once at the end.
+- **R10 Order and slices.**
+  - **People track** (one engineer, branch `feat/p10-28-people-polish`):
+    1. stride (P10-29: pure `rig.ts` + a test, no asset rebuild);
+    2. one asset slice: beard variants, `_BLINK`, the profile-name fix, the per-body hair counts, the one rebuild
+       (P10-30);
+    3. the blink shader and `BlinkState` (P10-28).
+  - **Themes track** (separate branch `feat/p10-10-theme-refresh` from this branch, in a worktree): P10-10, one pack
+    at a time. Beard and the themes are never in the same slice.
+- **R11 Sizes:** stride S; beard + mask S–M (test and reference churn); blink S (eye visibility unproven); themes M–L.

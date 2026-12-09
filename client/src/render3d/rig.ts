@@ -2,17 +2,20 @@
 // AnimationMixer with crossfades between base clips, procedural pose layers for what the clips lack (typing, raised
 // hand while seated, sleep, popcorn…), a per-character tint from the seed, and instanced attachments (provider badge,
 // subagent lanyard, held items) placed from bone matrices so they cost a fixed number of draw calls. The Boss's tint is
-// the owner's outfit, and it wears no badge (P10-13).
+// the owner's outfit, and it wears no badge (P10-13). Several models can share one view: each character gets the one
+// `pick` names (P10-07: the human body from its look), and each model's profile tunes the seat and the arm layers.
 // Reads the sim's characters; never writes them. Falls back to capsule people (characters.ts) until the model loads.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { CharacterProfile, RigBone, RigClip } from '../../../shared/character-profile';
+import { DEFAULT_ARMS, type ArmTuning, type CharacterProfile, type RigBone, type RigClip } from '../../../shared/character-profile';
+import type { CharacterSetting } from '../core/options';
 import type { Character } from '../core/sim/character';
-import type { HeldItem, Pose } from '../core/vocab';
+import { SEAT_FOOT_DY } from '../core/layout/builder';
+import { TILE, type HeldItem, type Pose } from '../core/vocab';
 import { BOSS_ID } from '../core/boss/ids';
-import { characterColors, dirYaw, isSeatedPose, poseRig, turnTowards, wearsBadge, type BossPaint } from './pose';
+import { characterColors, dirYaw, isSeatedPose, poseRig, SEAT_Y, turnTowards, wearsBadge, type BossPaint } from './pose';
 import { addRim, type RimUniform } from './rim';
 import { mx, mz } from './units';
 
@@ -29,6 +32,50 @@ export async function loadRigModel(base: string, id: string): Promise<RigModel> 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const gltf = await loader.loadAsync(`${base}/${profile.file}`);
   return { gltf, profile };
+}
+
+/** The model a character is drawn with (P10-07): the human body from its look, the robot, or none (capsules). */
+export function characterModelFor(setting: CharacterSetting, look: 'f' | 'm'): string | null {
+  if (setting === 'capsules') return null;
+  if (setting === 'robots') return 'robot';
+  return look === 'f' ? 'human-f' : 'human-m';
+}
+
+/**
+ * The upper-arm pitch and the forearm bend (rad, forward) the arm layer applies for the pose rig's arm `pitch`
+ * (ArmTuning). Seated, the model's own sit clip already places the arms, so the pitch is scaled; standing, every
+ * model's idle clip hangs them, so it applies as it is.
+ */
+export function armLift(pitch: number, seated: boolean, arms: ArmTuning): { upper: number; elbow: number } {
+  if (!seated) return { upper: pitch, elbow: 0 };
+  if (pitch > Math.PI / 2) return { upper: pitch * arms.raiseLift, elbow: arms.raiseElbow };
+  return { upper: pitch * arms.typeLift, elbow: arms.elbow ? arms.elbow * Math.min(1, Math.max(0, pitch) / TYPE_PITCH) : 0 };
+}
+
+/** The pose rig's typing pitch (pose.ts): the forearm bend reaches `elbow` there. */
+const TYPE_PITCH = (68 * Math.PI) / 180;
+
+/**
+ * A seat spot is where the sim puts a seated character's feet: the seat tile's centre moved SEAT_FOOT_DY up from the
+ * tile's bottom edge (layout/builder.ts), whichever way the seat faces. The seat itself is the tile's centre.
+ */
+const SEAT_SPOT_TO_CENTRE = TILE / 2 - SEAT_FOOT_DY;
+
+/**
+ * Where a character's root goes (m). Seated, the hips go over the seat's centre (the sit clip puts them `seat.back`
+ * behind the root, so the root moves that far forward along the facing `yaw`), and the root rises so the seat takes
+ * the weight: `seat.up` at the profile's scale, kept on the seat top (SEAT_Y) when `k` (scale / profile scale) shrinks
+ * the body (a subagent, a fade). Pure (tested through test/characters.test.ts on the real models).
+ */
+export function rootPosition(c: Pick<Character, 'x' | 'y' | 'offX' | 'offY' | 'seated'>, seatedPose: boolean, yaw: number, k: number, seat: CharacterProfile['seat'], out: THREE.Vector3): THREE.Vector3 {
+  out.set(mx(c.x + c.offX), 0, mz(c.y + c.offY));
+  if (!seatedPose) return out;
+  if (c.seated) out.z -= mz(SEAT_SPOT_TO_CENTRE);
+  const back = seat.back * k;
+  out.x += Math.sin(yaw) * back;
+  out.z += Math.cos(yaw) * back;
+  out.y = SEAT_Y - (SEAT_Y - seat.up) * k;
+  return out;
 }
 
 /** The base clip for a pose; layers on top add what the clip lacks. Pure (tested). */
@@ -74,15 +121,19 @@ function tintedMaterial(base: THREE.Material, tint: THREE.Color, rim: RimUniform
 }
 
 interface Rigged {
+  model: RigModel;
   root: THREE.Object3D;
   mesh: THREE.SkinnedMesh;
   mixer: THREE.AnimationMixer;
   actions: Partial<Record<RigClip, THREE.AnimationAction>>;
   current: RigClip | null;
   bones: Partial<Record<RigBone, THREE.Bone>>;
-  /** Rest rotations of the layered bones: restored before each mixer update, so layers never accumulate on bones a
-   * clip doesn't animate. */
-  rest: Map<THREE.Bone, THREE.Quaternion>;
+  /**
+   * The clip's own pose of the layered bones, as the mixer last wrote it. Restored before each mixer update, so the
+   * layers never accumulate. It is not the bind pose: the mixer only writes a track whose value changed since the
+   * last frame, so a static track (the sit clip's legs and arms) would otherwise stay stuck in the T-pose.
+   */
+  clip: Map<THREE.Bone, THREE.Quaternion>;
   yaw: number;
   material: THREE.MeshLambertMaterial;
   /** The colour of the `_tint` slot (the shirt or top), live in the shader. */
@@ -173,6 +224,7 @@ export class RigView {
   castShadows = false;
   /** The owner's colours for the Boss (null until the profile loads). */
   private bossPaint: BossPaint | null = null;
+  private readonly fallback: RigModel;
 
   /** The Boss's outfit changed: retint it in place (the rigged models have one tint slot, so hair stays as modelled). */
   setBossLook(paint: BossPaint | null): void {
@@ -181,7 +233,17 @@ export class RigView {
     if (r && paint) r.tint.set(paint.outfit);
   }
 
-  constructor(readonly model: RigModel) {
+  /**
+   * `models` by id, and `pick`, which names a character's model (an id missing from `models` falls back to the first
+   * one). A character keeps the model it was created with.
+   */
+  constructor(
+    readonly models: ReadonlyMap<string, RigModel>,
+    private readonly pick: (c: Character) => string,
+  ) {
+    const first = models.values().next().value;
+    if (!first) throw new Error('RigView needs a model');
+    this.fallback = first;
     this.root.name = 'rigged-characters';
     this.shadows = this.pool(new THREE.CircleGeometry(0.28, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.18, depthWrite: false }));
     this.badges = this.pool(new THREE.CylinderGeometry(0.05, 0.05, 0.02, 12).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial());
@@ -214,8 +276,20 @@ export class RigView {
     this.cap = cap;
   }
 
+  /** The model a character is (or will be) drawn with. */
+  model(c: Character): RigModel {
+    return this.chars.get(c.id)?.model ?? this.models.get(this.pick(c)) ?? this.fallback;
+  }
+
+  /** A character's current colours ('#rrggbb'), or null when it isn't drawn here. */
+  paintOf(id: string): { top: string } | null {
+    const r = this.chars.get(id);
+    return r ? { top: `#${r.tint.getHexString()}` } : null;
+  }
+
   private create(c: Character): Rigged {
-    const { gltf, profile } = this.model;
+    const model = this.model(c);
+    const { gltf, profile } = model;
     const root = cloneSkinned(gltf.scene);
     root.name = c.id;
     let mesh: THREE.SkinnedMesh | null = null;
@@ -232,7 +306,8 @@ export class RigView {
     sm.castShadow = this.castShadows;
     const bones: Partial<Record<RigBone, THREE.Bone>> = {};
     for (const [k, name] of Object.entries(profile.bones) as [RigBone, string][]) {
-      const b = root.getObjectByName(name);
+      // three's loader strips '.' and other reserved characters from node names ('UpperArm.L' → 'UpperArmL')
+      const b = root.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(name));
       if (b && (b as THREE.Bone).isBone) bones[k] = b as THREE.Bone;
     }
     const mixer = new THREE.AnimationMixer(root);
@@ -250,9 +325,9 @@ export class RigView {
     const scale = profile.scale * (c.info.kind === 'sub' ? 0.86 : 1);
     root.scale.setScalar(scale);
     this.root.add(root);
-    const rest = new Map<THREE.Bone, THREE.Quaternion>();
-    for (const b of Object.values(bones)) if (b) rest.set(b, b.quaternion.clone());
-    return { root, mesh: sm, mixer, actions, current: null, bones, rest, yaw: dirYaw(c.dir), material, tint, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
+    const clip = new Map<THREE.Bone, THREE.Quaternion>();
+    for (const b of Object.values(bones)) if (b) clip.set(b, b.quaternion.clone());
+    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, tint, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
   }
 
   private play(r: Rigged, clip: RigClip): void {
@@ -265,7 +340,7 @@ export class RigView {
   }
 
   /** Procedural layers on top of the clip (after the mixer has posed the skeleton). */
-  private layer(r: Rigged, c: Character, base: RigClip): void {
+  private layer(r: Rigged, c: Character, base: RigClip, seated: boolean): void {
     const L = layersFor(c.pose, base);
     if (!L.arms && !L.head && !L.lean) return;
     const rig = poseRig(c.pose, c.animT, c.info.seed, c.seated, c.held);
@@ -273,14 +348,18 @@ export class RigView {
     if (L.lean && b.spine) rotateInCharacterSpace(b.spine, r.root, X, rig.lean);
     if (L.head && b.head) rotateInCharacterSpace(b.head, r.root, X, rig.head);
     if (L.arms) {
-      // the clip's arms hang down; pitch them forward (about the character's x) and out (about z)
-      if (b.upperArmL) {
-        rotateInCharacterSpace(b.upperArmL, r.root, X, -rig.armL.pitch);
-        rotateInCharacterSpace(b.upperArmL, r.root, Z, -rig.armL.roll * 0.5);
-      }
-      if (b.upperArmR) {
-        rotateInCharacterSpace(b.upperArmR, r.root, X, -rig.armR.pitch);
-        rotateInCharacterSpace(b.upperArmR, r.root, Z, rig.armR.roll * 0.5);
+      // pitch the arms forward (about the character's x: a negative angle swings a hanging arm forward), bend the
+      // elbows at the desk, and roll them out (about z: the left arm is on +x, so out is positive for it)
+      const arms = r.model.profile.arms ?? DEFAULT_ARMS;
+      for (const [upper, lower, a, side] of [
+        [b.upperArmL, b.lowerArmL, rig.armL, 1],
+        [b.upperArmR, b.lowerArmR, rig.armR, -1],
+      ] as const) {
+        if (!upper) continue;
+        const lift = armLift(a.pitch, seated, arms);
+        rotateInCharacterSpace(upper, r.root, X, -lift.upper);
+        rotateInCharacterSpace(upper, r.root, Z, side * a.roll * 0.5);
+        if (lower && lift.elbow) rotateInCharacterSpace(lower, r.root, X, -lift.elbow);
       }
     }
   }
@@ -320,15 +399,16 @@ export class RigView {
       // off-screen characters animate at a quarter of the rate (P3-06)
       r.pending += dt;
       if (onScreen || this.frame % 4 === 0) {
-        for (const [bone, q] of r.rest) bone.quaternion.copy(q);
+        for (const [bone, q] of r.clip) bone.quaternion.copy(q);
         r.mixer.update(r.pending);
         r.pending = 0;
-        if (onScreen) this.layer(r, c, base);
+        for (const [bone, q] of r.clip) q.copy(bone.quaternion);
+        if (onScreen) this.layer(r, c, base, seated);
       }
-      const prof = this.model.profile;
-      const s = prof.scale * (r.sub ? 0.86 : 1) * Math.min(1, 0.4 + c.alpha * 0.6);
-      r.root.scale.setScalar(s);
-      r.root.position.set(mx(c.x + c.offX), seated ? prof.seat.up : 0, mz(c.y + c.offY));
+      const prof = r.model.profile;
+      const k = (r.sub ? 0.86 : 1) * Math.min(1, 0.4 + c.alpha * 0.6);
+      r.root.scale.setScalar(prof.scale * k);
+      rootPosition(c, seated, r.yaw, k, prof.seat, r.root.position);
       r.root.rotation.set(0, r.yaw, 0);
       this.placed.push({ c, r, seated });
     }
@@ -384,7 +464,7 @@ export class RigView {
 
   /** The point above a character's head (m), for labels and picking. */
   headPoint(c: Character, out: THREE.Vector3): THREE.Vector3 {
-    const p = this.model.profile;
+    const p = this.model(c).profile;
     const h = p.height * p.scale * (c.info.kind === 'sub' ? 0.86 : 1);
     const seated = isSeatedPose(c.pose, c.seated);
     return out.set(mx(c.x + c.offX), seated ? h * 0.78 : h + 0.08, mz(c.y + c.offY));

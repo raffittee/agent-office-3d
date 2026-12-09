@@ -2,10 +2,10 @@
   "file": "human-f.glb",
   "asset": "ubc-female",
   "height": 1.775,
-  "scale": 0.9859,
+  "scale": 0.8732,
   "seat": {
-    "back": 0,
-    "up": 0
+    "back": 0.29,
+    "up": 0.04
   },
   "clips": {
     "idle": "Idle_Loop",
@@ -34,5 +34,11 @@
   },
   "tintSlots": [
     "top"
-  ]
+  ],
+  "arms": {
+    "typeLift": 0.35,
+    "raiseLift": 1,
+    "elbow": 0.5,
+    "raiseElbow": -1
+  }
 }

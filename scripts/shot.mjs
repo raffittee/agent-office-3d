@@ -3,7 +3,7 @@
 // (playwright-core), waits for the scene, saves screenshots and fails on page errors or an empty scene.
 //
 //   npm run build && npm run shot [-- --out artifacts --sessions 8 --seed 7 --hour 22:30] [--themes] [--thumbs] [--golden]
-//     [--query humans=1]  (extra URL parameters for the office page, e.g. the P10-01 human characters)
+//     [--query robots=1]  (extra URL parameters for the office page, e.g. the robot instead of the human characters)
 //
 // --golden (P10-19) shoots the office at 08:00, 13:30, 18:30 and 22:30 with the panels hidden (golden-<hhmm>.png) and
 // checks the mean brightness of the building: day is bright, and night, dusk and morning stay readable.

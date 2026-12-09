@@ -344,3 +344,39 @@ describe('rigged characters', () => {
     expect(animated.length).toBeGreaterThanOrEqual(10);
   });
 });
+
+describe('humans by default (P10-07)', () => {
+  it('picks the human body from the look, the robot or the capsules from the setting', async () => {
+    const { characterModelFor } = await import('./rig');
+    expect(characterModelFor('humans', 'f')).toBe('human-f');
+    expect(characterModelFor('humans', 'm')).toBe('human-m');
+    expect(characterModelFor('robots', 'f')).toBe('robot');
+    expect(characterModelFor('capsules', 'm')).toBeNull();
+  });
+
+  it('migrates the saved Characters setting: rigged was the only rigged choice, so it becomes the new default', async () => {
+    const { migrateCharacters } = await import('../core/options');
+    expect(migrateCharacters('rigged')).toBe('humans');
+    expect(migrateCharacters('capsule')).toBe('capsules');
+    for (const v of ['humans', 'robots', 'capsules'] as const) expect(migrateCharacters(v)).toBe(v);
+    expect(migrateCharacters(undefined)).toBe('humans');
+    expect(migrateCharacters(42)).toBe('humans');
+  });
+
+  it('arm layers: the robot keeps the pose rig as it is; a tuned model lifts less at the desk and bends the elbow', async () => {
+    const { armLift } = await import('./rig');
+    const { DEFAULT_ARMS } = await import('../../../shared/character-profile');
+    const D = Math.PI / 180;
+    const tuned = { typeLift: 0.4, raiseLift: 0.9, elbow: 0.5, raiseElbow: -1 };
+    // the robot's (the defaults): unchanged, seated or not, and no elbow
+    expect(armLift(68 * D, true, DEFAULT_ARMS)).toEqual({ upper: 68 * D, elbow: 0 });
+    // seated at the desk: scaled, with the full elbow bend at the typing pitch and less below it
+    expect(armLift(68 * D, true, tuned).upper).toBeCloseTo(68 * D * 0.4);
+    expect(armLift(68 * D, true, tuned).elbow).toBeCloseTo(0.5);
+    expect(armLift(34 * D, true, tuned).elbow).toBeCloseTo(0.25);
+    // a raised hand: raiseLift, and the forearm straightened
+    expect(armLift(170 * D, true, tuned)).toEqual({ upper: 170 * D * 0.9, elbow: -1 });
+    // standing: the idle clip hangs the arms for every model, so the pose rig applies as it is
+    expect(armLift(68 * D, false, tuned)).toEqual({ upper: 68 * D, elbow: 0 });
+  });
+});

@@ -21,3 +21,17 @@ export const DEFAULT_WORLD_OPTIONS: WorldOptions = {
   followSelected: false,
   showBoss: true,
 };
+
+/** Who works in the office (P10-07): human characters, the robot, or the simple capsule people. */
+export type CharacterSetting = 'humans' | 'robots' | 'capsules';
+
+/**
+ * A saved Characters setting, migrated. Before P10-07 it was 'rigged' (the robot, the only rigged model and the
+ * default, saved with every other setting) or 'capsule'. 'rigged' becomes the new default rather than 'robots': a
+ * saved 'rigged' can't tell a choice from the old default, and there were no humans to choose between.
+ */
+export function migrateCharacters(v: unknown): CharacterSetting {
+  if (v === 'humans' || v === 'robots' || v === 'capsules') return v;
+  if (v === 'capsule') return 'capsules';
+  return 'humans';
+}

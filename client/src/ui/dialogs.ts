@@ -360,8 +360,9 @@ export function openSettings(root: HTMLElement, world: WorldApi, alerts?: Alerts
       ], (v) => set({ liveliness: v })),
       toggle(t('Camera follows the selected agent'), o.followSelected, (v) => set({ followSelected: v })),
       select(t('Characters'), o.characters, [
-        ['rigged', t('Robots')],
-        ['capsule', t('Simple shapes')],
+        ['humans', t('People')],
+        ['robots', t('Robots')],
+        ['capsules', t('Simple shapes')],
       ], (v) => set({ characters: v })),
       select(t('Day and night'), o.daylight, [
         ['auto', t('Follow the local time')],

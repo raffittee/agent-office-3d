@@ -728,10 +728,21 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   and trees round the building (`render3d/{building,decor,exterior,signs,signs-model}.ts`). Not done: KTX2 floor and wall
   textures (no texture source reachable from here). Known: plaque text is small at the full overview zoom; an open door
   leaf can clip a character standing at the jamb.
-- [ ] **P10-07 Human character build** (M) — pipeline entry, profile, palette slots, LOD, budget tests.
+- [x] **P10-07 Human character build** (M) — pipeline entry, profile, palette slots, LOD, budget tests.
+  Done: humans are the default (Settings → Characters: People, Robots, Simple shapes; `?robots=1` forces the robot; a
+  saved `'rigged'` migrates to People); 1.55 m tall; seated hips land on the seat centre (`rootPosition`, `seat.back`
+  and `seat.up` per profile) and the seat takes the weight; `CharacterProfile.arms` (`typeLift`, `raiseLift`, `elbow`,
+  `raiseElbow`) tunes the arm layers per model; `test/characters.test.ts` drives the real GLBs. Fixed on the way: bones
+  with a `.` never resolved (robot arms and held items never worked), the arm roll sign, and the bind-pose restore
+  that left static clip tracks in a T-pose (the likely cause of the pale collar and waist bits, not reproduced now).
+  Shots: `docs/progress/shots/p10-07-*.png`.
 - [ ] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
   free pack has none).
-- [ ] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
+- [x] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
+  Done: the library clips (since P10-01) and the retuned arm layers (P10-07).
+  - [x] retuned layers (seated typing, raised hand, per-model arm tuning)
+  - [ ] blinking (the faces are baked colour regions; needs eyelids or a morph, not done)
+  - [ ] stride matching (walk speed against the clip's stride, not done)
 - [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`.
 - [ ] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip.
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { t } from '../../../shared/i18n';
 import type { BossLook } from '../../../shared/profile';
 import { setMotion, type MotionSetting } from '../a11y';
-import { DEFAULT_WORLD_OPTIONS, type WorldOptions } from '../core/options';
+import { DEFAULT_WORLD_OPTIONS, migrateCharacters, type CharacterSetting, type WorldOptions } from '../core/options';
 import { Sim } from '../core/sim/sim';
 import type { OfficeStore } from '../net/store';
 import { BuildingView, type Cutaway } from './building';
@@ -20,7 +20,7 @@ import { EffectsView } from './effects';
 import { LampView } from './lamps';
 import { ModelView } from './models';
 import { rimAt } from './rim';
-import { loadRigModel, RigView } from './rig';
+import { characterModelFor, loadRigModel, RigView, type RigModel } from './rig';
 import { ambientAt, approachAmbient, clampNightBrightness, effectiveHour, lightLevelsAt, NIGHT_BRIGHTNESS_DEFAULT, parseHourParam, type Ambient, type DaylightMode } from '../core/daylight';
 import { updateGlass } from './glass';
 import { applyDaylight, applyLighting, createScene, type Quality } from './scene';
@@ -31,8 +31,8 @@ export type Selection = { type: 'agent'; id: string } | { type: 'room'; id: stri
 
 export interface WorldSettings extends WorldOptions {
   cutaway: Cutaway;
-  /** Rigged models (when loaded) or the simple capsule people. */
-  characters: 'rigged' | 'capsule';
+  /** Who works in the office (P10-07): human characters (the default), the robot, or the simple capsule people. */
+  characters: CharacterSetting;
   /** The theme pack id (P4-09); '' = the server's default. */
   theme: string;
   /** Day and night (P6-02): follow the local time, or always day / night. */
@@ -47,12 +47,11 @@ export interface WorldSettings extends WorldOptions {
   graphics: 'auto' | Quality;
 }
 
-export const DEFAULT_WORLD_SETTINGS: WorldSettings = { ...DEFAULT_WORLD_OPTIONS, cutaway: 'cut', characters: 'rigged', theme: '', daylight: 'auto', season: 'auto', motion: 'auto', nightBrightness: NIGHT_BRIGHTNESS_DEFAULT, graphics: 'auto' };
+export const DEFAULT_WORLD_SETTINGS: WorldSettings = { ...DEFAULT_WORLD_OPTIONS, cutaway: 'cut', characters: 'humans', theme: '', daylight: 'auto', season: 'auto', motion: 'auto', nightBrightness: NIGHT_BRIGHTNESS_DEFAULT, graphics: 'auto' };
 
-/** Where the pipeline's character assets are served from, and the default character. */
+/** Where the pipeline's character assets are served from, and which models each rigged setting loads. */
 const CHARACTER_BASE = 'assets/characters';
-// P10-01 spike: `?humans=1` swaps the robot for the Quaternius human (ADR 0008) to measure it
-const CHARACTER_ID = typeof location !== 'undefined' && new URLSearchParams(location.search).get('humans') === '1' ? 'human-m' : 'robot';
+const RIG_MODELS: Record<'humans' | 'robots', readonly string[]> = { humans: ['human-m', 'human-f'], robots: ['robot'] };
 
 export interface WorldApi {
   select(sel: Selection, opts?: { focus?: boolean }): void;
@@ -92,6 +91,10 @@ const PICK_PX = 26;
 
 export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElement, store: OfficeStore, initial: Partial<WorldSettings> = {}, quality: Quality = 'medium'): WorldApi {
   let options: WorldSettings = { ...DEFAULT_WORLD_SETTINGS, ...initial };
+  // a setting saved before P10-07 says 'rigged' or 'capsule'
+  options.characters = migrateCharacters(options.characters);
+  // ?robots=1 draws the robot whatever the setting says (screenshots, comparing); the capsules stay a setting's choice
+  const forceRobots = new URLSearchParams(location.search).get('robots') === '1';
   setMotion(options.motion);
   const parts = createScene(canvas, quality);
   const { renderer, scene } = parts;
@@ -173,9 +176,11 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     models.levels = levels;
     chars.setGain(levels.charGain);
     chars.rim = rimAt(levels.glassGlow);
-    if (rig) {
-      rig.gain = levels.charGain;
-      rig.rim = rimAt(levels.glassGlow);
+    rigGain = levels.charGain;
+    rigRim = rimAt(levels.glassGlow);
+    for (const r of rigs.values()) {
+      r.gain = levels.charGain;
+      r.rim = rimAt(levels.glassGlow);
     }
     lamps.setLevels(levels);
     updateGlass(ambient, levels, parts.sun.color, parts.sky.colors.sunDir);
@@ -186,19 +191,38 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
   canvas.setAttribute('aria-label', t('The 3D office. Drag or use W A S D to move, Q and E to turn; the agent list on the left lists everyone.'));
-  // rigged characters replace the capsules once their model has loaded
-  let rig: RigView | null = null;
-  loadRigModel(CHARACTER_BASE, CHARACTER_ID)
-    .then((model) => {
-      rig = new RigView(model);
-      rig.castShadows = parts.shadows;
-      rig.providerColors = chars.providerColors;
-      rig.setBossLook(bossPaint);
-      scene.add(rig.root);
-    })
-    .catch((err: unknown) => console.warn('[world] rigged characters unavailable, using capsules', err));
-  const useRig = () => !!rig && options.characters === 'rigged';
-  const view = () => (useRig() ? rig! : chars);
+  // rigged characters replace the capsules once their models have loaded; each set (humans, robots) loads on first use
+  const rigs = new Map<'humans' | 'robots', RigView>();
+  const loading = new Set<'humans' | 'robots'>();
+  const rigSet = (): 'humans' | 'robots' | null => (options.characters === 'capsules' ? null : forceRobots ? 'robots' : options.characters);
+  const loadRigs = () => {
+    const set = rigSet();
+    if (!set || rigs.has(set) || loading.has(set)) return;
+    loading.add(set);
+    Promise.all(RIG_MODELS[set].map(async (id) => [id, await loadRigModel(CHARACTER_BASE, id)] as const))
+      .then((list) => {
+        const models = new Map<string, RigModel>(list);
+        const r = new RigView(models, (c) => characterModelFor(set, c.info.look) ?? [...models.keys()][0]!);
+        r.castShadows = parts.shadows;
+        r.providerColors = chars.providerColors;
+        r.setBossLook(bossPaint);
+        r.gain = rigGain;
+        r.rim = rigRim;
+        rigs.set(set, r);
+        scene.add(r.root);
+      })
+      .catch((err: unknown) => console.warn(`[world] rigged ${set} unavailable, using capsules`, err))
+      .finally(() => loading.delete(set));
+  };
+  let rigGain = 1;
+  let rigRim = 0;
+  loadRigs();
+  const rig = (): RigView | null => {
+    const set = rigSet();
+    return set ? (rigs.get(set) ?? null) : null;
+  };
+  const useRig = () => !!rig();
+  const view = () => rig() ?? chars;
 
   let selection: Selection = null;
   const selectCbs = new Set<(s: Selection) => void>();
@@ -216,7 +240,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   const applyProviders = () => {
     const colors = new Map((store.snapshot?.meta.providers ?? []).map((p) => [p.id, p.color]));
     chars.providerColors = colors;
-    if (rig) rig.providerColors = colors;
+    for (const r of rigs.values()) r.providerColors = colors;
     overlay.providerColors = colors;
     chars.repaint();
   };
@@ -362,15 +386,16 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       rig2d.project(tmpV, pt);
       return pt.x > -80 && pt.y > -80 && pt.x < canvas.clientWidth + 80 && pt.y < canvas.clientHeight + 80;
     };
-    if (useRig()) {
-      rig!.root.visible = true;
+    const active = rig();
+    for (const r of rigs.values()) if (r !== active) r.root.visible = false;
+    if (active) {
+      active.root.visible = true;
       chars.root.visible = false;
-      rig!.sync(sim.drawables(), dt, onScreen);
+      active.sync(sim.drawables(), dt, onScreen);
       // one world-matrix update per frame: the attachments read bone positions from it, and render() skips its own
       scene.updateMatrixWorld();
-      rig!.attach();
+      active.attach();
     } else {
-      if (rig) rig.root.visible = false;
       chars.root.visible = true;
       chars.sync(sim.drawables(), dt);
     }
@@ -452,6 +477,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       options = { ...options, ...o };
       if (o.motion !== undefined) setMotion(o.motion);
       if (o.showBoss !== undefined) showBoss();
+      if (o.characters !== undefined) loadRigs();
       if (o.nightBrightness !== undefined || o.daylight !== undefined) ambientAt_ = 0;
       if (themeChanged) {
         const next = themeFor(options.theme || store.snapshot?.meta.theme);
@@ -477,7 +503,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       if (seed !== undefined) boss.seed = seed;
       bossPaint = { outfit: look.outfit, hairColor: look.hairColor };
       chars.setBossLook(bossPaint);
-      rig?.setBossLook(bossPaint);
+      for (const r of rigs.values()) r.setBossLook(bossPaint);
       showBoss();
     },
     onSound(cb) {

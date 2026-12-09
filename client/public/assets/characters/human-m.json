@@ -2,10 +2,10 @@
   "file": "human-m.glb",
   "asset": "ubc-male",
   "height": 1.82,
-  "scale": 0.9618,
+  "scale": 0.8518,
   "seat": {
-    "back": 0,
-    "up": 0
+    "back": 0.285,
+    "up": 0.04
   },
   "clips": {
     "idle": "Idle_Loop",
@@ -34,5 +34,11 @@
   },
   "tintSlots": [
     "top"
-  ]
+  ],
+  "arms": {
+    "typeLift": 0.35,
+    "raiseLift": 1,
+    "elbow": 0.5,
+    "raiseElbow": -1
+  }
 }

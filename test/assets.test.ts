@@ -464,6 +464,7 @@ describe('human pipeline (P10-01)', () => {
       const s = summariseGlb(f);
       expect(s.joints, id).toBeLessThanOrEqual(25);
       expect(s.primitives, id).toBe(1);
+      expect(s.triangles, id).toBeLessThanOrEqual(6000);
       expect(s.materials, id).toBe(1);
       expect(s.maxTextureBytes, id).toBe(0);
     }

@@ -34,8 +34,9 @@ The spike found three things the plan didn't assume:
    - it drops fingers and leaf bones (65 → 23 joints), decimates with meshopt, and merges to one mesh.
 3. **The renderer's profile mechanism stays as ADR 0005 built it.** Humans are another profile (`human-m.json`,
    `human-f.json`), with UE bone names and UAL clip names.
-4. **The robot stays the default until P10-07** ships variety and the seating and arm-layer fixes. `?humans=1` shows
-   the human for checking.
+4. **Humans became the default in P10-07** (the seating and arm-layer fixes; variety follows in P10-08). The robot is
+   Settings → Characters → Robots, or `?robots=1`. Humans are 1.55 m tall; the seat offsets and arm tuning are in the
+   profiles (`seat`, `arms`).
 
 ## Consequences
 

@@ -180,12 +180,28 @@ const UAL_TO_UBC: Record<string, string> = {
  */
 const HUMAN_REGIONS = { skin: '#c99a76', hair: '#4b3527', top: '#e6e6e6', bottom: '#3b4252', shoes: '#2a2624', eyes: '#2f2622', sclera: '#e9e4dc' };
 
-function human(id: string, source: string, hair: string, body: RegExp): CharacterBuild {
+/**
+ * Humans are 1.55 m tall in the office (P10-07): at the spike's 1.75 m the desks (0.75 m) looked low, and 1.55 m keeps
+ * a seated typist's hands at the keyboard. Picked from the close-up shots (docs/progress/shots/p10-07-*.png).
+ */
+const HUMAN_HEIGHT = 1.55;
+
+/**
+ * The arm layers on a seated human (ArmTuning): the sit clip rests the hands on the thighs, so typing needs little
+ * shoulder pitch and a bent elbow; a raised hand needs the full pitch.
+ */
+const HUMAN_ARMS = { typeLift: 0.35, raiseLift: 1, elbow: 0.5, raiseElbow: -1 };
+
+/**
+ * `seat` (P10-07): measured on the built model at HUMAN_HEIGHT (test/characters.test.ts checks it): the sit clip puts
+ * the hips this far behind the root, and lifting the root by `up` puts the seat of the trousers on a 0.46 m seat.
+ */
+function human(id: string, source: string, hair: string, body: RegExp, seat: { back: number; up: number }): CharacterBuild {
   return {
     id,
     source,
     keepJoint: (name) => !HUMAN_DROP.test(name),
-    targetHeight: 1.75,
+    targetHeight: HUMAN_HEIGHT,
     triangles: 6000,
     bake: {
       regions: HUMAN_REGIONS,
@@ -213,7 +229,7 @@ function human(id: string, source: string, hair: string, body: RegExp): Characte
       clips: ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sitting_Idle_Loop', 'Idle_Talking_Loop', 'Dance_Loop'],
     },
     profile: {
-      seat: { back: 0, up: 0 },
+      seat,
       clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sit: 'Sitting_Idle_Loop', yes: 'Idle_Talking_Loop', dance: 'Dance_Loop' },
       bones: {
         hips: 'pelvis',
@@ -233,6 +249,7 @@ function human(id: string, source: string, hair: string, body: RegExp): Characte
         lowerLegR: 'calf_r',
       },
       tintSlots: ['top'],
+      arms: HUMAN_ARMS,
     },
   };
 }
@@ -246,7 +263,8 @@ export const CHARACTERS: CharacterBuild[] = [
     keepJoint: (name) => !ROBOT_FINGERS.test(name),
     targetHeight: 1.2,
     profile: {
-      seat: { back: 0, up: 0.3 },
+      // the sit clip puts the hips 0.18 m behind the root and the body's underside 0.23 m above it (P10-07, measured)
+      seat: { back: 0.18, up: 0.235 },
       clips: { idle: 'Idle', walk: 'Walking', run: 'Running', sit: 'Sitting', wave: 'Wave', yes: 'Yes', no: 'No', thumbsUp: 'ThumbsUp', dance: 'Dance', jump: 'Jump' },
       holdClips: ['sit'],
       bones: {
@@ -269,6 +287,6 @@ export const CHARACTERS: CharacterBuild[] = [
       tintSlots: ['Main'],
     },
   },
-  human('human-m', 'ubc-male', 'Hair_SimpleParted.gltf', /Superhero_Male/),
-  human('human-f', 'ubc-female', 'Hair_Buns.gltf', /Superhero_Female/),
+  human('human-m', 'ubc-male', 'Hair_SimpleParted.gltf', /Superhero_Male/, { back: 0.285, up: 0.04 }),
+  human('human-f', 'ubc-female', 'Hair_Buns.gltf', /Superhero_Female/, { back: 0.29, up: 0.04 }),
 ];

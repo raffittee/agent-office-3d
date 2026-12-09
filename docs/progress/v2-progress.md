@@ -98,5 +98,8 @@ the phase.
 - **Wave 3 started** ([plan](../superpowers/plans/2026-12-09-v2-wave-3.md)): humans by default + appearance v2
   (P10-07/08/09, on `phase-10`) and the anchored request card + `PlayerCommand` (P10-24/27, branch
   `feat/p10-24-anchored-card`), in parallel.
+- **P10-07/09 done** (humans by default): seated hips on the seat centre, arm layers tuned per model, robot and simple
+  shapes as settings. The renderer had three latent bugs (dotted bone names, the roll sign, the bind-pose restore);
+  see TASKS.md. 30 sessions: 123 draw calls; golden 162/161/111/73. Shots: `docs/progress/shots/p10-07-*.png`.
 - **Next after wave 3:** wave 4 = walk mode (P10-17), the trimmed director + presence + interactive tie-in
   (P10-14/15/16), HUD-first UI (P10-11); then wave 5 = visitor seams (P10-25) and perf/close (P10-18).

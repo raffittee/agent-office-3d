@@ -9,6 +9,7 @@ import { t } from '../../../../shared/i18n';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/protocol';
 import { COL_W, COMPACT_DELAY_MS, DISMANTLE_DELAY_MS, FOOT_DX, FOOT_DY, MISSING_DEBOUNCE_MS, RUN_SPEED, TILE, WALK_SPEED } from '../constants';
 import { BOSS_DEFAULT_SEED, BossActor, bossInfo } from '../boss/boss';
+import { dispatch, type PlayerCommand } from '../boss/commands';
 import { assembleBuilding, type BuildingLayout } from '../layout/building';
 import { RECEPTION_ID } from '../layout/core';
 import { columnsFor, inRect } from '../layout/geometry';
@@ -522,6 +523,14 @@ export class Sim {
     if (!this.boss || this.boss.ch.info.seed !== nextSeed) this.boss = new BossActor(bossInfo(name, nextSeed), mulberry32(nextSeed));
     else if (this.boss.ch.info.name !== name) this.boss.ch.info = { ...this.boss.ch.info, name };
     this.seatBoss();
+  }
+
+  /**
+   * A command from the player for the Boss (P10-27, core/boss/commands.ts). false, with nothing changed, when it is
+   * invalid or the Boss is off. Never touches an agent.
+   */
+  dispatch(cmd: PlayerCommand): boolean {
+    return dispatch(this, cmd);
   }
 
   /** Everyone the renderer draws: the agents, then the Boss when it is on. Agent-only code keeps reading `chars`. */

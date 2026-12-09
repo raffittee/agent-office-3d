@@ -47,8 +47,13 @@ export function bossInfo(name: string, seed: number): AgentInfo {
   };
 }
 
+/** Who steers the Boss: its director's errands (the default), or the player in walk mode (design §1, P10-17). */
+export type BossControl = 'director' | 'player';
+
 export class BossActor {
   readonly ch: Character;
+  /** Flipped by the `walk-mode` command (core/boss/commands.ts); the arbiter that hands it back lands with P10-17. */
+  control: BossControl = 'director';
   /** The Boss's own random stream (its future director's errands, P10-14); agents never draw from it. */
   readonly rng: () => number;
 

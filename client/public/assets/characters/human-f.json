@@ -13,7 +13,9 @@
     "run": "Jog_Fwd_Loop",
     "sit": "Sitting_Idle_Loop",
     "yes": "Idle_Talking_Loop",
-    "dance": "Dance_Loop"
+    "dance": "Dance_Loop",
+    "walkSpeed": 0.95,
+    "runSpeed": 5.0
   },
   "bones": {
     "hips": "pelvis",

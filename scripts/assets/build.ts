@@ -147,7 +147,7 @@ async function buildCharacter(c: CharacterBuild, opts: BuildOptions = {}): Promi
     retargetAnimations(doc, await readSource(nodeIO, source), retarget);
   }
   const clips = new Set(doc.getRoot().listAnimations().map((a) => a.getName()));
-  const missingClips = Object.values(c.profile.clips).filter((k) => !clips.has(k)).map((k) => `clip ${k}`);
+  const missingClips = Object.values(c.profile.clips).filter((k): k is string => typeof k === 'string').filter((k) => !clips.has(k)).map((k) => `clip ${k}`);
   if (missingClips.length) throw new Error(`${c.id}: the model lacks ${missingClips.join(', ')}`);
   const { removed } = trimJoints(doc, c.keepJoint);
   if (!c.bake) bakeSlots(doc, c.profile.tintSlots);

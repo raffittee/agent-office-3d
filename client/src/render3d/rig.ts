@@ -20,6 +20,7 @@ import { TILE, type HeldItem, type Pose } from '../core/vocab';
 import { BOSS_ID } from '../core/boss/ids';
 import { characterColors, dirYaw, isSeatedPose, poseRig, SEAT_Y, turnTowards, wearsBadge } from './pose';
 import { addRim, type RimUniform } from './rim';
+import { StrideTracker } from './stride';
 import { mx, mz } from './units';
 
 export interface RigModel {
@@ -176,6 +177,8 @@ interface Rigged {
   gain: number;
   /** Accumulated time for reduced-rate updates. */
   pending: number;
+  /** The ground speed the walk and run clips follow (P10-29). */
+  stride: StrideTracker;
   sub: boolean;
   provider: string;
 }
@@ -325,6 +328,14 @@ export class RigView {
     return r ? { top: `#${r.slots.top.getHexString()}`, skin: `#${r.slots.skin.getHexString()}`, hair: `#${r.slots.hair.getHexString()}` } : null;
   }
 
+  /** What the stride matching does to a character now (P10-29): the clip playing, its time scale and the ground speed (m/s). */
+  strideOf(id: string): { clip: RigClip | null; timeScale: number; speed: number } | null {
+    const r = this.chars.get(id);
+    if (!r) return null;
+    const a = r.current ? r.actions[r.current] : undefined;
+    return { clip: r.current, timeScale: a ? a.getEffectiveTimeScale() : 1, speed: r.stride.speed() };
+  }
+
   private create(c: Character): Rigged {
     const look = this.appearance(c);
     const model = this.models.get(look.model) ?? this.fallback;
@@ -350,7 +361,8 @@ export class RigView {
     }
     const mixer = new THREE.AnimationMixer(root);
     const actions: Rigged['actions'] = {};
-    for (const [k, name] of Object.entries(profile.clips) as [RigClip, string][]) {
+    for (const [k, name] of Object.entries(profile.clips) as [RigClip, string | number][]) {
+      if (typeof name !== 'string') continue; // walkSpeed and runSpeed are numbers, not clips
       const clip = gltf.animations.find((a) => a.name === name);
       if (!clip) continue;
       const a = mixer.clipAction(clip);
@@ -365,14 +377,16 @@ export class RigView {
     this.root.add(root);
     const clip = new Map<THREE.Bone, THREE.Quaternion>();
     for (const b of Object.values(bones)) if (b) clip.set(b, b.quaternion.clone());
-    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, slots, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
+    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, slots, base: material.color.clone(), gain: 1, pending: 0, stride: new StrideTracker(), sub: c.info.kind === 'sub', provider: c.info.provider };
   }
 
   private play(r: Rigged, clip: RigClip): void {
     if (r.current === clip) return;
     const next = r.actions[clip] ?? r.actions.idle!;
     const prev = r.current ? r.actions[r.current] : undefined;
-    next.reset().setEffectiveWeight(1).fadeIn(0.25).play();
+    // the stride scale (below) only ever applies to the clip that is playing, so every clip starts at its own speed: a
+    // crossfade out of a walk never leaves a sped-up clip behind
+    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.25).play();
     if (prev && prev !== next) prev.fadeOut(0.25);
     r.current = clip;
   }
@@ -422,6 +436,8 @@ export class RigView {
         this.chars.set(c.id, r);
       }
       const show = c.alpha > 0.02 && !c.inside;
+      // hidden (a stall, a closed elevator, faded out): the character may come back somewhere else, which is no walk
+      if (!show) r.stride.reset();
       // off-screen characters aren't drawn (and animate at a quarter of the rate, below)
       const onScreen = show && visible(c);
       r.root.visible = onScreen;
@@ -434,17 +450,21 @@ export class RigView {
       const seated = isSeatedPose(c.pose, c.seated);
       const base = baseClipFor(c.pose, c.seated, (k) => !!r!.actions[k]);
       this.play(r, base);
+      const prof = r.model.profile;
+      const k = (r.sub ? 0.86 : 1) * Math.min(1, 0.4 + c.alpha * 0.6);
       // off-screen characters animate at a quarter of the rate (P3-06)
       r.pending += dt;
       if (onScreen || this.frame % 4 === 0) {
+        // the ground speed is read over the time since the last update (r.pending), not this frame's dt (P10-29)
+        r.stride.sample(mx(c.x + c.offX), mz(c.y + c.offY), r.pending, k);
+        if (base === 'walk') r.actions.walk?.setEffectiveTimeScale(r.stride.timeScale(prof.clips.walkSpeed ?? 0));
+        else if (base === 'run' && r.actions.run) r.actions.run.setEffectiveTimeScale(r.stride.timeScale(prof.clips.runSpeed ?? 0));
         for (const [bone, q] of r.clip) bone.quaternion.copy(q);
         r.mixer.update(r.pending);
         r.pending = 0;
         for (const [bone, q] of r.clip) q.copy(bone.quaternion);
         if (onScreen) this.layer(r, c, base, seated);
       }
-      const prof = r.model.profile;
-      const k = (r.sub ? 0.86 : 1) * Math.min(1, 0.4 + c.alpha * 0.6);
       r.root.scale.setScalar(prof.scale * k);
       rootPosition(c, seated, r.yaw, k, prof.seat, r.root.position);
       r.root.rotation.set(0, r.yaw, 0);

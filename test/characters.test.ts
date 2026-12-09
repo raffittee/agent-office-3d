@@ -7,17 +7,20 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CharacterProfile } from '../shared/character-profile';
 import type { AgentInfo } from '../shared/protocol';
 import { BOSS_ID } from '../client/src/core/boss/ids';
 import { SEAT_FOOT_DY } from '../client/src/core/layout/builder';
 import type { Appearance } from '../client/src/core/appearance';
+import { RUN_SPEED, WALK_SPEED } from '../client/src/core/constants';
 import { Character } from '../client/src/core/sim/character';
 import { TILE, type Dir, type Pose } from '../client/src/core/vocab';
 import { SEAT_Y } from '../client/src/render3d/pose';
 import { RigView, type RigModel } from '../client/src/render3d/rig';
-import { mx, mz } from '../client/src/render3d/units';
+import { strideScale } from '../client/src/render3d/stride';
+import { mx, mz, UNIT_M } from '../client/src/render3d/units';
 
 const DIR = join(resolve(fileURLToPath(new URL('..', import.meta.url))), 'client/public/assets/characters');
 
@@ -175,5 +178,189 @@ describe('seated characters on the committed models (P10-07)', () => {
       expect(mesh.geometry.hasAttribute('_skin'), id).toBe(id !== 'robot');
       expect(mesh.geometry.hasAttribute('_hair'), id).toBe(id !== 'robot');
     }
+  });
+});
+
+// ---------------------------------------------------------------- stride matching (P10-29)
+
+/**
+ * The ground speed (office m/s) a clip's feet cover, measured on the real model with the three mixer: the sole's travel
+ * relative to the body while it is low (a stance), as a straight-line fit over the longest run of low frames, for the
+ * left and the right foot, averaged, times the profile's scale. The sole is the centroid of the 25 lowest vertices of
+ * each side in the bind pose, tracked through the skinning.
+ */
+function measureGroundSpeed(model: RigModel, clipName: string): number {
+  const root = cloneSkinned(model.gltf.scene);
+  const mesh = root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+  const clip = model.gltf.animations.find((a) => a.name === clipName)!;
+  const n = mesh.geometry.getAttribute('position').count;
+  const v = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  const bind: { i: number; x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    mesh.getVertexPosition(i, v);
+    bind.push({ i, x: v.x, y: v.y });
+  }
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const FRAMES = 120;
+  const speeds: number[] = [];
+  for (const side of [1, -1]) {
+    const sole = bind.filter((b) => b.x * side > 0.02).sort((a, b) => a.y - b.y).slice(0, 25).map((b) => b.i);
+    const Y: number[] = [];
+    const Z: number[] = [];
+    for (let f = 0; f < FRAMES; f++) {
+      mixer.setTime((clip.duration * f) / FRAMES);
+      root.updateMatrixWorld(true);
+      let y = 0;
+      let z = 0;
+      for (const i of sole) {
+        mesh.getVertexPosition(i, v);
+        y += v.y;
+        z += v.z;
+      }
+      Y.push(y / sole.length);
+      Z.push(z / sole.length);
+    }
+    const lo = Math.min(...Y);
+    const low = Y.map((y) => y <= lo + 0.25 * (Math.max(...Y) - lo));
+    const start = low.indexOf(false);
+    let best: number[] = [];
+    let cur: number[] = [];
+    for (let q = 0; q < FRAMES; q++) {
+      const f = (start + q) % FRAMES;
+      if (low[f]) cur.push(f);
+      else {
+        if (cur.length > best.length) best = cur;
+        cur = [];
+      }
+    }
+    if (cur.length > best.length) best = cur;
+    const t = best.map((_, q) => (q * clip.duration) / FRAMES);
+    const z = best.map((f) => Z[f]!);
+    const mt = t.reduce((a, b) => a + b, 0) / t.length;
+    const mz = z.reduce((a, b) => a + b, 0) / z.length;
+    let num = 0;
+    let den = 0;
+    for (let q = 0; q < t.length; q++) {
+      num += (t[q]! - mt) * (z[q]! - mz);
+      den += (t[q]! - mt) ** 2;
+    }
+    speeds.push(Math.abs(num / den));
+  }
+  return ((speeds[0]! + speeds[1]!) / 2) * model.profile.scale;
+}
+
+describe('stride matching on the committed models (P10-29)', () => {
+  for (const id of ['robot', 'human-m-parted', 'human-f-long'] as const) {
+    for (const [kind, key] of [['walk', 'walkSpeed'], ['run', 'runSpeed']] as const) {
+      it(`${id}: the ${kind} clip's foot travel matches the profile's ${key} within 10% (office m/s, at the profile scale)`, () => {
+        const model = models.get(id)!;
+        const nominal = model.profile.clips[key];
+        expect(nominal, `${key} in ${id}'s profile`).toBeGreaterThan(0);
+        const measured = measureGroundSpeed(model, model.profile.clips[kind]!);
+        expect(Math.abs(nominal! - measured) / measured, `${id} ${kind}: profile ${nominal}, measured ${measured.toFixed(3)}`).toBeLessThan(0.1);
+      });
+    }
+  }
+
+  /** A walking character that moves `mps` m/s along x for `seconds`, synced at `hz`; `visible` as RigView takes it. */
+  function stroll(rig: RigView, c: Character, mps: number, seconds: number, hz: number, visible = true): void {
+    const dt = 1 / hz;
+    for (let i = 0; i < Math.round(seconds * hz); i++) {
+      c.x += (mps / UNIT_M) * dt;
+      rig.sync([c], dt, () => visible);
+    }
+  }
+  const walker = (id: string, over: Partial<AgentInfo> = {}): Character => {
+    const c = new Character(info(id, over));
+    c.x = 100;
+    c.y = 100;
+    c.pose = 'walk';
+    c.dir = 'right';
+    c.seated = false;
+    return c;
+  };
+
+  it('a person walking at the sim speed plays the walk clip at real speed / the clip speed', () => {
+    const rig = viewOf('human-m-parted');
+    const c = walker('w');
+    stroll(rig, c, WALK_SPEED * UNIT_M, 2, 60);
+    const s = rig.strideOf('w')!;
+    expect(s.clip).toBe('walk');
+    expect(s.speed).toBeCloseTo(WALK_SPEED * UNIT_M, 2);
+    expect(s.timeScale).toBeCloseTo(strideScale(WALK_SPEED * UNIT_M, models.get('human-m-parted')!.profile.clips.walkSpeed!), 2);
+  });
+
+  it('a running person plays the run clip at its own scale, and stopping goes back to speed 1 for idle', () => {
+    const rig = viewOf('human-f-long');
+    const c = walker('r');
+    c.pose = 'run';
+    stroll(rig, c, RUN_SPEED * UNIT_M, 2, 60);
+    const run = rig.strideOf('r')!;
+    expect(run.clip).toBe('run');
+    expect(run.timeScale).toBeCloseTo(strideScale(RUN_SPEED * UNIT_M, models.get('human-f-long')!.profile.clips.runSpeed!), 2);
+    c.pose = 'stand';
+    stroll(rig, c, 0, 0.5, 60);
+    const idle = rig.strideOf('r')!;
+    expect(idle.clip).toBe('idle');
+    expect(idle.timeScale, 'idle plays at its own speed').toBe(1);
+  });
+
+  it('every clip starts at its own speed: going from a fast walk to sitting never leaves a sped-up clip (crossfades do not pop)', () => {
+    const rig = viewOf('human-m-parted');
+    const c = walker('x');
+    stroll(rig, c, 1.7, 1, 60);
+    expect(rig.strideOf('x')!.timeScale).toBeGreaterThan(1.2);
+    c.pose = 'type';
+    c.seated = true;
+    stroll(rig, c, 0, 0.2, 60);
+    const s = rig.strideOf('x')!;
+    expect(s.clip).toBe('sit');
+    expect(s.timeScale).toBe(1);
+  });
+
+  it('a teleport (placed on a tile, an elevator exit) is not a speed (Review Focus 1)', () => {
+    for (const hz of [60, 15]) {
+      const rig = viewOf('human-m-parted');
+      const c = walker('t');
+      stroll(rig, c, 1.6, 1, hz);
+      let worst = 0;
+      c.x += 40 / UNIT_M; // 40 m away, in one frame
+      for (let i = 0; i < 5; i++) {
+        rig.sync([c], 1 / hz, () => true);
+        worst = Math.max(worst, rig.strideOf('t')!.speed);
+      }
+      expect(worst, `${hz} Hz`).toBeLessThan(RUN_SPEED * UNIT_M);
+      c.inside = true; // an elevator ride: hidden, then out somewhere else
+      stroll(rig, c, 0, 0.5, hz);
+      c.inside = false;
+      c.x += 25 / UNIT_M;
+      rig.sync([c], 1 / hz, () => true);
+      expect(rig.strideOf('t')!.speed, `${hz} Hz after the ride`).toBeLessThan(RUN_SPEED * UNIT_M);
+    }
+  });
+
+  it('a subagent (0.86 scale) at the same ground speed plays its clip faster, so its shorter stride does not skate (Review Focus 2)', () => {
+    const rig = viewOf('human-f-long');
+    const main = walker('m', { look: 'f' });
+    const sub = walker('s', { look: 'f', kind: 'sub' });
+    const dt = 1 / 60;
+    // 1.2 m/s: slow enough that neither clip sits on the clamp, so the ratio shows
+    for (let i = 0; i < 120; i++) {
+      main.x += (1.2 / UNIT_M) * dt;
+      sub.x += (1.2 / UNIT_M) * dt;
+      rig.sync([main, sub], dt, () => true);
+    }
+    const a = rig.strideOf('m')!.timeScale;
+    const b = rig.strideOf('s')!.timeScale;
+    expect(b / a).toBeCloseTo(1 / 0.86, 2);
+  });
+
+  it('an off-screen walker (quarter-rate updates) reads the same speed, from the elapsed time and not the frame time', () => {
+    const rig = viewOf('human-m-parted');
+    const c = walker('o');
+    stroll(rig, c, 1.6, 3, 60, false);
+    expect(rig.strideOf('o')!.speed).toBeCloseTo(1.6, 1);
   });
 });

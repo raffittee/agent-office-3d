@@ -263,7 +263,7 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
     },
     profile: {
       seat,
-      clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sit: 'Sitting_Idle_Loop', yes: 'Idle_Talking_Loop', dance: 'Dance_Loop' },
+      clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sit: 'Sitting_Idle_Loop', yes: 'Idle_Talking_Loop', dance: 'Dance_Loop', ...HUMAN_STRIDE },
       bones: {
         hips: 'pelvis',
         spine: 'spine_01',
@@ -287,6 +287,18 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
   };
 }
 
+/**
+ * Stride matching (P10-29): the ground speed (office m/s: the clip's foot travel times the profile's scale) that the walk
+ * and run clips cover, so the renderer plays them at (real speed / this). Set by hand from a measurement (the sole's travel
+ * during the stance, both feet averaged: test/characters.test.ts measures it with the three mixer and asserts these
+ * within 10%). The subagent's 0.86 scale is applied at runtime, not here. Human walks are rounded up a little (measured
+ * 0.89 to 0.91): at 0.9 the sim's 1.6 m/s would sit on the renderer's clamp (STRIDE_MAX) for nearly every walker. The human
+ * jog clip is a long-striding run (measured 5.3 m/s; the sim runs at 3): 5.0 lets the sim's speed land on the floor of
+ * the clamp (STRIDE_MIN) instead of under it.
+ */
+const ROBOT_STRIDE = { walkSpeed: 1.15, runSpeed: 2.1 };
+const HUMAN_STRIDE = { walkSpeed: 0.95, runSpeed: 5.0 };
+
 const ROBOT_FINGERS = /^(Middle|Thumb|Index|Ring|Palm1|Palm3)/;
 
 export const CHARACTERS: CharacterBuild[] = [
@@ -298,7 +310,7 @@ export const CHARACTERS: CharacterBuild[] = [
     profile: {
       // the sit clip puts the hips 0.18 m behind the root and the body's underside 0.23 m above it (P10-07, measured)
       seat: { back: 0.18, up: 0.235 },
-      clips: { idle: 'Idle', walk: 'Walking', run: 'Running', sit: 'Sitting', wave: 'Wave', yes: 'Yes', no: 'No', thumbsUp: 'ThumbsUp', dance: 'Dance', jump: 'Jump' },
+      clips: { idle: 'Idle', walk: 'Walking', run: 'Running', sit: 'Sitting', wave: 'Wave', yes: 'Yes', no: 'No', thumbsUp: 'ThumbsUp', dance: 'Dance', jump: 'Jump', ...ROBOT_STRIDE },
       holdClips: ['sit'],
       bones: {
         hips: 'Hips',

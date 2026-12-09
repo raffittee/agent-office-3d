@@ -17,7 +17,9 @@
     "no": "No",
     "thumbsUp": "ThumbsUp",
     "dance": "Dance",
-    "jump": "Jump"
+    "jump": "Jump",
+    "walkSpeed": 1.15,
+    "runSpeed": 2.1
   },
   "holdClips": [
     "sit"

@@ -862,8 +862,11 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
 
 - [ ] **P10-28 Blinking** (S) — the people blink at random intervals (the eyes close to the lid colour, no morph
   targets needed); off under reduced motion. (in progress: feat/p10-28-people-polish)
-- [ ] **P10-29 Stride matching** (S) — walk and run clip speed follows the character's real ground speed, so feet
-  don't skate. (in progress: feat/p10-28-people-polish)
+- [x] **P10-29 Stride matching** (S) — walk and run clip speed follows the character's real ground speed, so feet
+  don't skate.
+  Done: `render3d/stride.ts` (`StrideTracker`, `strideScale`, clamp 0.6 to 1.7, teleport guard), `RigView` sets the walk and run
+  `timeScale` from the position deltas (elapsed = `pending`, reset when hidden); `clips.walkSpeed`/`runSpeed` in the profiles
+  (robot 1.15/2.1, humans 0.95/5.0 office m/s), checked against the real clips within 10% in `test/characters.test.ts`.
 - [ ] **P10-30 Hair plus beard** (S) — male models get a hairstyle together with the beard instead of a bald head with a
   beard (`human-m-*-beard`). (in progress: feat/p10-28-people-polish)
 

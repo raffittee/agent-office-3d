@@ -32,8 +32,12 @@ export interface CharacterProfile {
   scale: number;
   /** Seated: how far (m) the hips sit behind/above the seat point, at the profile's scale. */
   seat: { back: number; up: number };
-  /** Clip names in the GLB. `sit` is played once and held at its last frame. */
-  clips: Partial<Record<RigClip, string>> & { idle: string; walk: string; sit: string };
+  /**
+   * Clip names in the GLB. `sit` is played once and held at its last frame. `walkSpeed` and `runSpeed` (P10-29) are not
+   * clips: the ground speed (office m/s, at the profile's scale) the walk and run clips cover, so the renderer can play
+   * them at the speed the character really moves (render3d/stride.ts). Absent = the clip plays at its own speed.
+   */
+  clips: Partial<Record<RigClip, string>> & { idle: string; walk: string; sit: string; walkSpeed?: number; runSpeed?: number };
   /** Clips that play once and hold their last frame. */
   holdClips?: RigClip[];
   bones: Record<RigBone, string>;

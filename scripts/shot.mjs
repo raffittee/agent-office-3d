@@ -5,8 +5,11 @@
 //   npm run build && npm run shot [-- --out artifacts --sessions 8 --seed 7 --hour 22:30] [--themes] [--thumbs] [--golden]
 //     [--query robots=1]  (extra URL parameters for the office page, e.g. the robot instead of the human characters)
 //
-// --golden (P10-19) shoots the office at 08:00, 13:30, 18:30 and 22:30 with the panels hidden (golden-<hhmm>.png) and
-// checks the mean brightness of the building: day is bright, and night, dusk and morning stay readable.
+// --golden (P10-19, per theme since P10-10) shoots every theme pack at 08:00, 13:30, 18:30 and 22:30 with the panels
+// hidden (golden-<theme>-<hhmm>.png) and checks the mean brightness of the building against that theme's floors
+// (GOLDEN_BY_THEME): day is bright, and night, dusk and morning stay readable. `--theme <id>` shoots one pack only, and
+// `--floors off` reports the means without failing (to measure a baseline). The golden shots force `season=none`, so
+// the floors don't move with the Halloween and holiday overlays (the calendar must not decide whether CI passes).
 
 // --themes also switches live to every theme pack and saves theme-<id>.png (P4-02: no page errors, state kept).
 // --thumbs writes each theme's picker thumbnail to themes/<id>/thumb.png (run after changing a built-in theme).
@@ -37,12 +40,23 @@ const golden = args.includes('--golden');
 const query = arg('query', '');
 const extra = query ? `&${new URLSearchParams(query).toString()}` : '';
 /** Hours of the golden shots, and the lowest mean brightness (0..255, of the building's own pixels) each must have. */
-const GOLDEN = [
-  ['08:00', 140],
-  ['13:30', 140],
-  ['18:30', 90],
-  ['22:30', 55],
-];
+const HOURS = ['08:00', '13:30', '18:30', '22:30'];
+/**
+ * The lowest mean brightness per theme and hour. `modern` is the reference. The others sit about 12% below the mean
+ * measured after the P10-10 refresh (never below 40): a dark pack is allowed to be darker, not unreadable.
+ */
+const GOLDEN_BY_THEME = {
+  modern: { '08:00': 140, '13:30': 140, '18:30': 90, '22:30': 55 },
+  // measured after the refresh (season=none): cabin 163/162/109/69, industrial 148/148/103/69,
+  // startup 174/175/122/79, traditional 161/163/114/75
+  cabin: { '08:00': 143, '13:30': 142, '18:30': 95, '22:30': 60 },
+  industrial: { '08:00': 130, '13:30': 130, '18:30': 90, '22:30': 60 },
+  startup: { '08:00': 153, '13:30': 154, '18:30': 107, '22:30': 69 },
+  traditional: { '08:00': 141, '13:30': 143, '18:30': 100, '22:30': 66 },
+};
+const onlyTheme = arg('theme', '');
+const goldenThemes = onlyTheme ? [onlyTheme] : Object.keys(GOLDEN_BY_THEME);
+const enforceFloors = arg('floors', 'on') !== 'off';
 
 const freePort = () =>
   new Promise((ok, fail) => {
@@ -139,37 +153,40 @@ async function main() {
     const goldenStats = {};
     if (golden) {
       await page.close(); // the software renderer is slow: don't let this page compete for it
-      for (const [h] of GOLDEN) {
-        const gp = await browser.newPage({ viewport: { width: 1600, height: 900 } });
-        gp.on('pageerror', (e) => errors.push(`golden ${h} pageerror: ${e.message}`));
-        await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}${extra}`);
-        await gp.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
-        await gp.evaluate(() => {
-          document.getElementById('ui').style.visibility = 'hidden';
-          document.getElementById('labels').style.visibility = 'hidden';
-        });
-        await gp.waitForTimeout(6000);
-        const png = await gp.screenshot({ path: join(out, `golden-${h.replace(':', '')}.png`) });
-        goldenStats[h] = await gp.evaluate(async (b64) => {
-          const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-          const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
-          const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
-          c.drawImage(bmp, 0, 0);
-          const d = c.getImageData(0, 0, bmp.width, bmp.height).data;
-          // the sky is the background: it's the most common color along the top edge, so skip pixels close to it
-          const key = (i) => `${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`;
-          const sky = new Set();
-          for (let x = 0; x < bmp.width; x += 7) for (const y of [2, 40, 80]) sky.add(key((y * bmp.width + x) * 4));
-          let sum = 0;
-          let n = 0;
-          for (let i = 0; i < d.length; i += 16) {
-            if (sky.has(key(i))) continue;
-            sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-            n++;
-          }
-          return { mean: n ? Math.round(sum / n) : 0, share: Math.round((n * 400) / (d.length / 4)) / 100 };
-        }, png.toString('base64'));
-        await gp.close();
+      for (const id of goldenThemes) {
+        goldenStats[id] = {};
+        for (const h of HOURS) {
+          const gp = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+          gp.on('pageerror', (e) => errors.push(`golden ${id} ${h} pageerror: ${e.message}`));
+          await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}&theme=${encodeURIComponent(id)}&season=none${extra}`);
+          await gp.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
+          await gp.evaluate(() => {
+            document.getElementById('ui').style.visibility = 'hidden';
+            document.getElementById('labels').style.visibility = 'hidden';
+          });
+          await gp.waitForTimeout(6000);
+          const png = await gp.screenshot({ path: join(out, `golden-${id}-${h.replace(':', '')}.png`) });
+          goldenStats[id][h] = await gp.evaluate(async (b64) => {
+            const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
+            const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+            const c = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+            c.drawImage(bmp, 0, 0);
+            const d = c.getImageData(0, 0, bmp.width, bmp.height).data;
+            // the sky is the background: it's the most common color along the top edge, so skip pixels close to it
+            const key = (i) => `${d[i] >> 4},${d[i + 1] >> 4},${d[i + 2] >> 4}`;
+            const sky = new Set();
+            for (let x = 0; x < bmp.width; x += 7) for (const y of [2, 40, 80]) sky.add(key((y * bmp.width + x) * 4));
+            let sum = 0;
+            let n = 0;
+            for (let i = 0; i < d.length; i += 16) {
+              if (sky.has(key(i))) continue;
+              sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+              n++;
+            }
+            return { mean: n ? Math.round(sum / n) : 0, share: Math.round((n * 400) / (d.length / 4)) / 100 };
+          }, png.toString('base64'));
+          await gp.close();
+        }
       }
     }
     const result = { overview, drawer, themes, preview, golden: goldenStats, errors };
@@ -181,10 +198,17 @@ async function main() {
     if (overview.calls > 300) problems.push(`${overview.calls} draw calls (budget 300)`);
     if (!drawer) problems.push('the details drawer did not open');
     if (golden) {
-      for (const [h, min] of GOLDEN) {
-        const g = goldenStats[h];
-        if (!g || g.share < 0.15) problems.push(`golden ${h}: the building is not visible`);
-        else if (g.mean < min) problems.push(`golden ${h}: mean brightness ${g.mean} is below ${min}`);
+      for (const id of goldenThemes) {
+        const floors = GOLDEN_BY_THEME[id];
+        if (!floors) {
+          problems.push(`golden ${id}: no floors in GOLDEN_BY_THEME`);
+          continue;
+        }
+        for (const h of HOURS) {
+          const g = goldenStats[id][h];
+          if (!g || g.share < 0.15) problems.push(`golden ${id} ${h}: the building is not visible`);
+          else if (enforceFloors && g.mean < floors[h]) problems.push(`golden ${id} ${h}: mean brightness ${g.mean} is below ${floors[h]}`);
+        }
       }
     }
     for (const [id, t] of Object.entries(themes)) {

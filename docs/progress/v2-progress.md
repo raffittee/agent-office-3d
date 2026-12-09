@@ -14,6 +14,12 @@ the phase.
   [robots](../spikes/humans/office-30-robot.png), [close-up](../spikes/humans/closeup-6k-desk.png). Faces are a few
   pixels wide at the closest zoom: judge them on your screen with `npm run demo` and `/?humans=1`.
 - [ ] Slice 2: judge the golden shots, round 1 of 2.
+- [ ] People are now the default characters. Judge [the 13:30 office](shots/merged-wave3-golden-1330.png),
+  [variety](shots/p10-08-variety.png), [typing close-up](shots/p10-07-typing.png): faces/hands are small, 1.55 m height
+  vs the desks, the "beard" style is beard-only (no hair), jagged shirt hem. Settings → Characters switches People /
+  Robots / Simple shapes. Compare fps with `/?stats=1` vs `/?robots=1&stats=1` on your GPU.
+- [ ] The request card next to the agent: [shots/p10-24-card.png](shots/p10-24-card.png). Try it with
+  `AGENT_OFFICE_INTERACTIVE=1`: click a waiting agent.
 - [ ] Look at the Boss's corner: [shots/p10-22-boss-corner-1330.png](shots/p10-22-boss-corner-1330.png),
   [shots/p10-23-boss-seated.png](shots/p10-23-boss-seated.png) (the "Boss" tag in the reception). In `npm run demo`,
   Settings → "Show the Boss" turns it off.
@@ -106,3 +112,18 @@ the phase.
   Shots: `docs/progress/shots/p10-08-*.png`.
 - **Next after wave 3:** wave 4 = walk mode (P10-17), the trimmed director + presence + interactive tie-in
   (P10-14/15/16), HUD-first UI (P10-11); then wave 5 = visitor seams (P10-25) and perf/close (P10-18).
+
+### 2026-12-09 13:00
+
+- **Wave 3 done, merged into `phase-10`** (`50150b1`; 1001 tests pass; golden shots 162/161/112/73):
+  - **P10-07/08/09:** people are the default (`?robots=1` or Settings → Characters for robots/simple shapes); six
+    human models (3 hairstyles per body, ≤ 6k triangles, 0.92 MB total); skin, hair and shirt colour per agent from its
+    seed; seating and arm layers fixed (found three latent `rig.ts` bugs, incl. T-pose leftovers that probably caused the
+    pale collar bits). Blinking and stride matching are still open sub-tasks.
+  - **P10-24:** click a waiting agent → its request card opens next to it (same card, never cloned; Esc closes it;
+    pins to an edge with "Center camera" when off screen; closes when the request is resolved elsewhere).
+  - **P10-27:** `PlayerCommand` + pure `dispatch` (queues steps; they run once P10-17 lands).
+- Follow-ups noted: `J` should also open the card; the Boss is always male (BossLook has no body field); `?humans=1` in
+  `docs/spikes/humans.md` is historical.
+- **Next (wave 4):** P10-17 walk mode + Boss step runner, P10-14 trimmed director, P10-15 presence, P10-16 interactive
+  tie-in, P10-11 HUD-first UI. Then wave 5: P10-25 visitor seams, P10-18 perf and close, `v0.2` release notes.

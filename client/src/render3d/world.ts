@@ -7,7 +7,7 @@ import { DEFAULT_WORLD_OPTIONS, type WorldOptions } from '../core/options';
 import { Sim } from '../core/sim/sim';
 import type { OfficeStore } from '../net/store';
 import { BuildingView, type Cutaway } from './building';
-import { attachInput, CameraRig, type ViewInsets } from './camera';
+import { attachInput, CameraRig, cameraKey, type ViewInsets } from './camera';
 import { CharacterView } from './characters';
 import { Overlay } from './overlay';
 import { pickCandidates } from './pick';
@@ -63,6 +63,8 @@ export interface WorldApi {
   overview(): void;
   zoomBy(factor: number): void;
   rotate(steps: number): void;
+  /** A camera key (WASD, arrows, Q/E, +/=/−, F, Escape), from the input router. false: not the camera's. */
+  cameraKey(key: string): boolean;
   getOptions(): WorldSettings;
   setOptions(o: Partial<WorldSettings>): void;
   /** Viewport position just above an agent's head, or null when it isn't on screen. */
@@ -292,7 +294,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     },
     overview: () => api.overview(),
     escape: () => setSelection(null),
-  });
+  }, { keys: false }); // the keyboard goes through ui/input-router, which calls api.cameraKey
 
   // ---- loop
   let raf = 0;
@@ -431,6 +433,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     },
     zoomBy: (f) => rig2d.zoomBy(f),
     rotate: (s) => rig2d.rotate(s),
+    cameraKey: (key) => cameraKey(rig2d, key, { overview: () => api.overview(), escape: () => setSelection(null) }),
     getOptions: () => ({ ...options }),
     setOptions(o) {
       const themeChanged = o.theme !== undefined && o.theme !== options.theme;

@@ -4,9 +4,12 @@ import type { OfficeStore } from '../net/store';
 import type { WorldApi, WorldSettings } from '../render3d/world';
 import { Alerts } from './alerts';
 import { openHistory } from './conversation';
+import { t } from '../../../shared/i18n';
 import { openHelp, openSettings, SETTINGS_KEY } from './dialogs';
-import { prefs } from './dom';
+import { el, prefs } from './dom';
 import { createDrawer } from './drawer';
+import { isTypingTarget, nextWaiting, routeKey, type KeyAction } from './input-router';
+import { sidebarTree } from './model';
 import { createFeed, createHoverTip, createToasts, createTopbar } from './panels';
 import { createRequests } from './requests';
 import { createShell } from './shell';
@@ -57,43 +60,95 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   addEventListener('resize', insets);
   insets();
 
-  addEventListener('keydown', (e) => {
-    const target = e.target as HTMLElement | null;
-    const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA');
-    if (e.key === 'Escape') {
-      if (closeDialog) closeDialog();
-      else world.select(null);
-      return;
-    }
-    if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
-    const save = () => prefs.set(SETTINGS_KEY, world.getOptions());
-    switch (e.key) {
-      case '/':
-        e.preventDefault();
-        sidebar.focusSearch();
-        break;
-      case '?':
-        dialog(() => openHelp(root));
-        break;
-      case ',':
-        dialog(() => openSettings(root, world, alerts));
-        break;
-      case 'n':
+  // a screen-reader line for shortcuts that change nothing visible (J with nobody waiting)
+  const status = el('div', 'ui-sr');
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  root.append(status);
+  const announce = (text: string) => {
+    status.textContent = '';
+    requestAnimationFrame(() => (status.textContent = text));
+  };
+
+  // every open modal (the ones opened through dialog() and any other, e.g. the shell's); the last one is on top
+  const modals = () => [...document.querySelectorAll<HTMLElement>('.ui-modal-back')];
+  /** Closes only the top dialog, through its own Close button so its clean-up runs (timers, nested dialogs). */
+  const closeTopDialog = () => {
+    const top = modals().pop();
+    if (!top) return;
+    const btn = top.querySelector<HTMLButtonElement>('.ui-modal > button');
+    if (btn) btn.click();
+    else top.remove();
+    if (!modals().length) closeDialog = null;
+  };
+
+  const save = () => prefs.set(SETTINGS_KEY, world.getOptions());
+  const run = (action: KeyAction): void => {
+    switch (action.do) {
+      case 'close-dialog':
+        return closeTopDialog();
+      case 'close-card': // the anchored request card (P10-14) isn't built yet
+      case 'exit-walk': // walk mode (P10-17) isn't built yet
+        return;
+      case 'deselect':
+        return world.select(null);
+      case 'camera-escape':
+        world.cameraKey('Escape');
+        return;
+      case 'focus-search':
+        return sidebar.focusSearch();
+      case 'help':
+        return dialog(() => openHelp(root));
+      case 'settings':
+        return dialog(() => openSettings(root, world, alerts));
+      case 'toggle-names':
         world.setOptions({ showNames: !world.getOptions().showNames });
-        save();
-        break;
-      case 'b': {
+        return save();
+      case 'cycle-bubbles': {
         const order = ['all', 'important', 'none'] as const;
         const cur = order.indexOf(world.getOptions().bubbles);
         world.setOptions({ bubbles: order[(cur + 1) % order.length]! });
-        save();
-        break;
+        return save();
       }
-      default:
-        // camera keys (Q/E, WASD, arrows, +/−, F) work even when the canvas isn't focused
-        if (document.activeElement !== document.getElementById('world') && /^(q|e|w|a|s|d|f|\+|=|-|Arrow\w+)$/.test(e.key)) {
-          document.getElementById('world')?.dispatchEvent(new KeyboardEvent('keydown', { key: e.key }));
-        }
+      case 'next-waiting': {
+        const snap = store.snapshot;
+        // the sidebar's order, ignoring its search and provider filters: J never skips someone who needs you
+        const order = snap ? sidebarTree(snap, { query: '', providers: new Set() }).flatMap((r) => r.agents.map((x) => x.agent)) : [];
+        const sel = world.getSelection();
+        const id = nextWaiting(order, sel?.type === 'agent' ? sel.id : null);
+        if (id) world.select({ type: 'agent', id }, { focus: true });
+        else announce(t('No agent needs you right now.'));
+        return;
+      }
+      case 'toggle-sidebar':
+        sidebar.toggle();
+        requestAnimationFrame(insets);
+        return;
+      case 'toggle-walk': // walk mode lands in P10-17
+        return;
+      case 'camera':
+        world.cameraKey(action.key);
+        return;
+      case 'none':
+        return;
     }
+  };
+
+  // P10-26: the one keyboard listener. Keys typed into fields, or already handled by a panel (the sidebar's arrow
+  // keys, a dialog's Tab trap), never reach the office.
+  addEventListener('keydown', (e) => {
+    if (e.defaultPrevented) return;
+    const action = routeKey(e.key, {
+      typing: isTypingTarget(e.target instanceof Element ? e.target : null),
+      modifier: e.ctrlKey || e.metaKey || e.altKey,
+      dialogOpen: modals().length > 0,
+      cardOpen: false, // P10-14
+      walkMode: false, // P10-17
+      selection: world.getSelection() !== null,
+    });
+    if (action.do === 'none') return;
+    e.stopPropagation();
+    e.preventDefault();
+    run(action);
   });
 }

@@ -770,9 +770,16 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   edge pinning, stale close), `J` = next agent that needs you (`n` already toggles names); action-safety tests (design R5).
 - [ ] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
   seams), Settings → Privacy → Reset local data, "Hide project names".
-- [ ] **P10-26 Input router and `PlayerCommand`** (M) — one router replaces the global keydown switch and the
-  re-dispatch to the camera; Esc closes one layer per press; `PlayerCommand` + pure `dispatch` (design R4).
+- [x] **P10-26 Input router and `PlayerCommand`** (M) — one router replaces the global keydown switch and the
+  re-dispatch to the camera; Esc closes one layer per press; `PlayerCommand` + pure `dispatch` (design R4). Done (the
+  router; `PlayerCommand` moved to P10-27, outside wave 2's Task 6): `ui/input-router.ts` (pure `routeKey`,
+  `isTypingTarget`, `nextWaiting`), one listener in `ui/index.ts`, `cameraKey` exported from `render3d/camera.ts`
+  (the canvas no longer handles keys in the office), `J` next agent that needs you, `L` collapses the list, `G`
+  reserved for walk mode, help lists `J` and `L`.
 - [ ] **P10-18 Performance and close** (M) — `docs/perf.md` per tier, soak, screenshots, CHANGELOG, ASSETS, ADRs.
+- [ ] **P10-27 `PlayerCommand` and `dispatch`** (S, split out of P10-26, before P10-17) — `core/boss/commands.ts`:
+  `PlayerCommand` (`go`, `visit`, `return`, `walk-mode`) and a pure `dispatch(sim, cmd)`, the only way the player moves
+  the Boss (design §1, R13).
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

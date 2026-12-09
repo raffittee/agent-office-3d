@@ -8,8 +8,11 @@ A new look, people instead of robots, and you in the office: the Boss.
 
 ### People and the Boss
 
-- **People are the default characters.** Six human models (three hairstyles per body) with skin, hair and shirt colour
-  from each agent's seed, and the Universal Animation Library's animations retargeted onto them. Settings → Characters
+- **People are the default characters.** Seven human models (four male hairstyles, two of them with a beard, and three
+  female) with skin, hair and shirt colour from each agent's seed, and the Universal Animation Library's animations
+  retargeted onto them. They blink every few seconds (not with reduced motion; asleep, the eyes stay closed), and their
+  legs follow the speed they really walk at, so feet don't skate. Because there is one more male hairstyle, some
+  existing agents get a different hairstyle after upgrading. Settings → Characters
   brings back the robots or the simple shapes (`?robots=1` forces the robot).
 - **The Boss is you.** A corner office in the reception with a character who sits at the desk. Settings → Boss sets its
   name, outfit and hair (saved on the server in `profile.json`, so every browser and the desktop app share it).
@@ -55,9 +58,12 @@ A new look, people instead of robots, and you in the office: the Boss.
 
 - **Needs your GPU.** The 60 fps check was done in software rendering only. Open `/?stats=1` on your machine
   (`&robots=1` to compare with the robot).
-- People don't blink yet and their stride isn't matched to the walk speed.
+- A blink is faint at the closest office zoom on dark skin and not visible in the overview.
 - The panels still use emoji, not an icon set, and the sidebar starts open.
-- Post-fx on the highest graphics tier and a refresh of the five themes are planned for a later release.
+- **The five themes were refreshed** for the new light and the people (Cozy Cabin, Industrial Loft, Startup and
+  Traditional Office in particular: lighter, warmer, with their own brightness floors in the golden-shot checks).
+  Startup's neon moved from pink to violet so that the only pink in an office is an agent that needs you.
+- Post-fx on the highest graphics tier is planned for a later release.
 - The widget in the desktop app is still a status view: the Boss and walk mode are in the full window only.
 - The Boss always looks male for now, and uses the page's own activity (not the system idle time) to know you are away.
 

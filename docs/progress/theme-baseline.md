@@ -39,3 +39,15 @@ original packs re-measured with `season=none` (the numbers the refresh is judged
 - **traditional.** Grey-purple carpet with navy cubicle panels and navy chairs: a dark seat and dark shirts sit on a
   dark floor and vanish. The dark wainscot adds weight, and the fluorescent light at night is a cold white pool, not
   lamplight.
+
+## After the refresh (round 1, `season=none`, mean brightness 0..255 at 08:00 / 13:30 / 18:30 / 22:30)
+
+| Theme | Before | After | Floor |
+| --- | --- | --- | --- |
+| modern | 164 / 163 / 114 / 75 | 164 / 163 / 114 / 75 | 140 / 140 / 90 / 55 |
+| cabin | 151 / 154 / 100 / 61 | 163 / 163 / 109 / 69 | 143 / 142 / 95 / 60 |
+| industrial | 85 / 84 / 66 / 46 | 148 / 148 / 103 / 69 | 130 / 130 / 90 / 60 |
+| startup | 177 / 177 / 121 / 77 | 174 / 175 / 122 / 79 | 153 / 154 / 107 / 69 |
+| traditional | 145 / 146 / 101 / 65 | 161 / 163 / 114 / 75 | 141 / 143 / 100 / 66 |
+
+(Re-measured on the merged branch with `npm run shot -- --themes --golden`.)

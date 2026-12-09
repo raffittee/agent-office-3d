@@ -17,6 +17,8 @@ const MAX_SPEED = RUN_SPEED * UNIT_M;
 /** The time scale for a clip that covers `nominal` m/s when the character moves at `speed` m/s (1 without a nominal). */
 export function strideScale(speed: number, nominal: number): number {
   if (!(nominal > 0)) return 1;
+  // a non-finite speed (NaN, ±Infinity) says nothing about walking: play the clip at its own pace
+  if (!Number.isFinite(speed)) return 1;
   return Math.min(STRIDE_MAX, Math.max(STRIDE_MIN, speed / nominal));
 }
 
@@ -35,6 +37,11 @@ export class StrideTracker {
   sample(x: number, y: number, elapsed: number, scale = 1): void {
     this.k = scale > 0 ? scale : 1;
     if (!(elapsed > 0)) return;
+    // a non-finite position must not become the remembered position (it would poison the speed for good)
+    if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      this.reset();
+      return;
+    }
     if (!this.known) {
       this.x = x;
       this.y = y;

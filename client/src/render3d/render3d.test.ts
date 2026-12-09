@@ -5,7 +5,7 @@ import { DEFAULT_WORLD_OPTIONS } from '../core/options';
 import { Character } from '../core/sim/character';
 import { FURNITURE, FURNITURE_KINDS, TILE } from '../core/vocab';
 import { buildScale, cutKey, farSides, roomBrightness } from './building';
-import { frameBounds, viewAxes, ZOOM_MAX, ZOOM_MIN } from './camera';
+import { cameraKey, frameBounds, viewAxes, ZOOM_MAX, ZOOM_MIN, type CameraRig } from './camera';
 import { furnitureParts, wallItemShape } from './kit';
 import { BOSS_ID } from '../core/boss/ids';
 import { Sim } from '../core/sim/sim';
@@ -75,6 +75,21 @@ describe('units and camera', () => {
     expect(cappedDpr(3, 'high')).toBe(2);
     expect(cappedDpr(2, 'low')).toBe(1);
     expect(cappedDpr(0, 'medium')).toBe(1);
+  });
+
+  it('cameraKey: moves, turns and zooms the rig, case-insensitively, and ignores other keys (P10-26)', () => {
+    const calls: string[] = [];
+    const rig = {
+      panBy: (x: number, y: number) => calls.push(`pan ${x} ${y}`),
+      rotate: (s: number) => calls.push(`rotate ${s}`),
+      zoomBy: (f: number) => calls.push(`zoom ${f}`),
+    } as unknown as CameraRig;
+    const h = { overview: () => calls.push('overview'), escape: () => calls.push('escape') };
+    for (const k of ['w', 'W', 'ArrowLeft', 'D', 's', 'Q', 'e', '+', '-', 'F', 'Escape']) expect(cameraKey(rig, k, h)).toBe(true);
+    expect(calls).toEqual(['pan 0 60', 'pan 0 60', 'pan 60 0', 'pan -60 0', 'pan 0 -60', 'rotate 1', 'rotate -1', 'zoom 0.8', 'zoom 1.25', 'overview', 'escape']);
+    calls.length = 0;
+    for (const k of ['x', 'n', 'Enter', 'arrowleft']) expect(cameraKey(rig, k, h)).toBe(false);
+    expect(calls).toEqual([]);
   });
 });
 

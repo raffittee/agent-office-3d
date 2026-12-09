@@ -213,8 +213,61 @@ export interface InputHandlers {
   escape(): void;
 }
 
-/** Wires pointer, wheel and keyboard input to the rig. Returns a function that removes the listeners. */
-export function attachInput(el: HTMLElement, rig: CameraRig, h: InputHandlers): () => void {
+/**
+ * The camera's keys: WASD and arrows move, Q/E turn, + (or =) and − zoom, F frames the office, Escape calls
+ * `h.escape`. Letters match case-insensitively. Returns false when the key isn't the camera's. The office's input
+ * router (ui/input-router) calls this directly; `attachInput`'s canvas listener uses it on pages without a router.
+ */
+export function cameraKey(rig: CameraRig, key: string, h: Pick<InputHandlers, 'overview' | 'escape'>): boolean {
+  const step = 60;
+  switch (key.length === 1 ? key.toLowerCase() : key) {
+    case 'ArrowLeft':
+    case 'a':
+      rig.panBy(step, 0);
+      return true;
+    case 'ArrowRight':
+    case 'd':
+      rig.panBy(-step, 0);
+      return true;
+    case 'ArrowUp':
+    case 'w':
+      rig.panBy(0, step);
+      return true;
+    case 'ArrowDown':
+    case 's':
+      rig.panBy(0, -step);
+      return true;
+    case 'q':
+      rig.rotate(1);
+      return true;
+    case 'e':
+      rig.rotate(-1);
+      return true;
+    case '+':
+    case '=':
+      rig.zoomBy(0.8);
+      return true;
+    case '-':
+      rig.zoomBy(1.25);
+      return true;
+    case 'f':
+      h.overview();
+      return true;
+    case 'Escape':
+      h.escape();
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
+ * Wires pointer, wheel and keyboard input to the rig. Returns a function that removes the listeners. With
+ * `keys: false` the canvas ignores the keyboard: the office routes every key through ui/input-router, which calls
+ * `cameraKey` itself, so the canvas must not handle the same press a second time.
+ */
+export function attachInput(el: HTMLElement, rig: CameraRig, h: InputHandlers, opts: { keys?: boolean } = {}): () => void {
+  const keys = opts.keys ?? true;
   let drag: { id: number; x: number; y: number; moved: boolean; button: number; startX: number } | null = null;
   const pointers = new Map<number, { x: number; y: number }>();
   let pinch = 0;
@@ -278,47 +331,7 @@ export function attachInput(el: HTMLElement, rig: CameraRig, h: InputHandlers): 
   };
   const onKey = (e: KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const step = 60;
-    switch (e.key) {
-      case 'ArrowLeft':
-      case 'a':
-        rig.panBy(step, 0);
-        break;
-      case 'ArrowRight':
-      case 'd':
-        rig.panBy(-step, 0);
-        break;
-      case 'ArrowUp':
-      case 'w':
-        rig.panBy(0, step);
-        break;
-      case 'ArrowDown':
-      case 's':
-        rig.panBy(0, -step);
-        break;
-      case 'q':
-        rig.rotate(1);
-        break;
-      case 'e':
-        rig.rotate(-1);
-        break;
-      case '+':
-      case '=':
-        rig.zoomBy(0.8);
-        break;
-      case '-':
-        rig.zoomBy(1.25);
-        break;
-      case 'f':
-        h.overview();
-        break;
-      case 'Escape':
-        h.escape();
-        break;
-      default:
-        return;
-    }
-    e.preventDefault();
+    if (cameraKey(rig, e.key, h)) e.preventDefault();
   };
   const onContext = (e: Event) => e.preventDefault();
   const onLeave = () => h.leave();
@@ -328,7 +341,7 @@ export function attachInput(el: HTMLElement, rig: CameraRig, h: InputHandlers): 
   el.addEventListener('pointercancel', onUp);
   el.addEventListener('pointerleave', onLeave);
   el.addEventListener('wheel', onWheel, { passive: false });
-  el.addEventListener('keydown', onKey);
+  if (keys) el.addEventListener('keydown', onKey);
   el.addEventListener('contextmenu', onContext);
   return () => {
     el.removeEventListener('pointerdown', onDown);

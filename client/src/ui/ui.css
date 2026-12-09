@@ -122,6 +122,16 @@
 .ui-sidebar.collapsed .ui-side-body {
   display: none;
 }
+/* read by screen readers, not shown (the input router's announcements) */
+.ui-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .ui-side-head {
   display: flex;
   gap: 6px;

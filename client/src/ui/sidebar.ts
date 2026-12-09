@@ -11,6 +11,8 @@ import { providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
 export interface Sidebar {
   el: HTMLElement;
   focusSearch(): void;
+  /** Collapse or expand the list (the ▾ button; `L`). */
+  toggle(): void;
   /** Width covered on screen (for the camera's free area). */
   width(): number;
 }
@@ -24,11 +26,17 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   search.placeholder = t('Search agents, rooms… ( / )');
   search.setAttribute('aria-label', t('Search agents and rooms'));
   let collapsed = false;
-  const toggle = button('▾', t('Collapse the list'), () => {
+  const collapse = () => {
     collapsed = !collapsed;
     root.classList.toggle('collapsed', collapsed);
     toggle.textContent = collapsed ? '▸' : '▾';
-  });
+    const label = collapsed ? t('Expand the list (L)') : t('Collapse the list (L)');
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+  };
+  const toggle = button('▾', t('Collapse the list (L)'), collapse);
+  toggle.setAttribute('aria-expanded', 'true');
   head.append(search, toggle);
   const chips = el('div', 'ui-chips');
   const body = el('div', 'ui-side-body');
@@ -216,6 +224,8 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   search.addEventListener('input', render);
   search.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      // leaving the search is this press's one layer: the office's router doesn't also clear the selection
+      e.stopPropagation();
       search.value = '';
       render();
       search.blur();
@@ -225,6 +235,7 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   return {
     el: root,
     focusSearch: () => search.focus(),
+    toggle: collapse,
     width: () => (root.offsetParent ? root.getBoundingClientRect().right + 8 : 0),
   };
 }

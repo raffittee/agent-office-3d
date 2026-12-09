@@ -2,6 +2,7 @@
 // rig, picking and the API the UI panels use. Pauses while the tab is hidden and fast-forwards the sim on return.
 import * as THREE from 'three';
 import { t } from '../../../shared/i18n';
+import type { BossLook } from '../../../shared/profile';
 import { setMotion, type MotionSetting } from '../a11y';
 import { DEFAULT_WORLD_OPTIONS, type WorldOptions } from '../core/options';
 import { Sim } from '../core/sim/sim';
@@ -75,6 +76,11 @@ export interface WorldApi {
   theme(): ThemeEntry;
   /** Frame stats for the debug readout and the smoke test. */
   stats(): { fps: number; cpuMs: number; phases: { sim: number; sync: number; render: number; labels: number }; calls: number; triangles: number; agents: number; rooms: number };
+  /**
+   * The Boss from the owner's profile (P10-13): its name, outfit and hair colour, and the seed from the owner id
+   * (core/boss/boss.ts seedOf). Kept while the Boss is hidden, so "Show the Boss" brings back the same one.
+   */
+  setBoss(name: string, look: Pick<BossLook, 'outfit' | 'hairColor'>, seed?: number): void;
   /** Ambient sound cues (P6-05): keys, elevator dings, games. The UI decides whether they play. */
   onSound(cb: (cue: SoundCue) => void): () => void;
   readonly sim: Sim;
@@ -100,8 +106,12 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   const themeFor = (id: string | undefined): ThemeEntry => seasonalEntry(themeById(id), (shownSeason = season()));
   let theme = themeFor(options.theme || store.snapshot?.meta.theme);
   const sim = new Sim({ options: () => options, roomTheme: (seed) => theme.look.roomTheme(seed), template: theme.look.template });
-  // the Boss (P10-23) is drawn with everyone (sim.drawables()) but picked, counted and listed never
-  sim.setBoss(options.showBoss);
+  // the Boss (P10-23) is drawn with everyone (sim.drawables()) but picked, counted and listed never; its name, look and
+  // seed come from the owner's profile (P10-13, world.setBoss) once it loads
+  const boss: { name: string; seed?: number } = { name: t('Boss') };
+  let bossPaint: { outfit: string; hairColor: string } | null = null;
+  const showBoss = () => sim.setBoss(options.showBoss, boss.name, boss.seed);
+  showBoss();
   const building = new BuildingView(theme.look);
   building.setShadows(parts.shadows);
   const offEnv = parts.sky.onEnv((env) => building.setEnv(env));
@@ -183,6 +193,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       rig = new RigView(model);
       rig.castShadows = parts.shadows;
       rig.providerColors = chars.providerColors;
+      rig.setBossLook(bossPaint);
       scene.add(rig.root);
     })
     .catch((err: unknown) => console.warn('[world] rigged characters unavailable, using capsules', err));
@@ -440,7 +451,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       const themeChanged = o.theme !== undefined && o.theme !== options.theme;
       options = { ...options, ...o };
       if (o.motion !== undefined) setMotion(o.motion);
-      if (o.showBoss !== undefined) sim.setBoss(options.showBoss);
+      if (o.showBoss !== undefined) showBoss();
       if (o.nightBrightness !== undefined || o.daylight !== undefined) ambientAt_ = 0;
       if (themeChanged) {
         const next = themeFor(options.theme || store.snapshot?.meta.theme);
@@ -461,6 +472,14 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       rig2d.insets = { ...rig2d.insets, ...insets };
     },
     theme: () => theme,
+    setBoss(name, look, seed) {
+      boss.name = name;
+      if (seed !== undefined) boss.seed = seed;
+      bossPaint = { outfit: look.outfit, hairColor: look.hairColor };
+      chars.setBossLook(bossPaint);
+      rig?.setBossLook(bossPaint);
+      showBoss();
+    },
     onSound(cb) {
       soundCbs.add(cb);
       return () => soundCbs.delete(cb);

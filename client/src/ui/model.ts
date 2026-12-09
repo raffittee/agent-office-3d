@@ -2,12 +2,14 @@
 // formatting and status labels. Tested without a DOM.
 import { t } from '../../../shared/i18n';
 import type { AgentInfo, AgentStatus, OfficeSnapshot, ProviderId, ProviderMeta, RoomInfo } from '../../../shared/protocol';
+import { ALERT_HUE } from './tokens';
 
 export const STATUS_ORDER: readonly AgentStatus[] = ['waiting', 'working', 'shell', 'idle', 'done', 'offline'];
 
 export const STATUS_COLORS: Record<AgentStatus, string> = {
   working: '#2e9d4f',
-  waiting: '#e0861f',
+  // the reserved "needs you" hue (tokens.ts): nothing else in the office uses it
+  waiting: ALERT_HUE,
   idle: '#5b7fa6',
   shell: '#8a63c9',
   done: '#3aa6a0',

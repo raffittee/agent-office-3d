@@ -2,12 +2,24 @@
 // `sim.boss`, never inserted into `sim.chars`, so every agent loop (snapshots, occupancy and lights, busy tiles, social
 // life, the elevators, picking, screens, sound cues) leaves it out. It reserves no spot: the boss desk's chair (the
 // only 'boss' spot) is its own by construction. This first version is static: it sits at the boss desk.
+import { hash32 } from '../../../../shared/hash';
 import { t } from '../../../../shared/i18n';
 import type { AgentInfo } from '../../../../shared/protocol';
 import { BOSS_AREA_ID } from '../layout/core';
 import type { SpotDef } from '../layout/types';
 import { Character } from '../sim/character';
 import { BOSS_ID } from './ids';
+
+/** The Boss's seed (look and random stream) until the owner's profile gives one. */
+export const BOSS_DEFAULT_SEED = 0x0b055;
+
+/**
+ * The Boss's seed from the owner's profile id (P10-13): stable per owner, so the Boss looks the same in every tab and
+ * after a restart. A UUID is case-insensitive, so the id is lower-cased first. Only the number reaches the sim.
+ */
+export function seedOf(ownerId: string): number {
+  return hash32(`boss:${ownerId.toLowerCase()}`);
+}
 
 /**
  * The Boss's AgentInfo. `Character` needs one, but it never leaves the client: no snapshot, list, count or API ever

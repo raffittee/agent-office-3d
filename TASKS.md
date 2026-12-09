@@ -706,6 +706,9 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   committed, shown with `?humans=1`; [ADR 0008](docs/adr/0008-human-characters.md). Seat offset, arm layers and scale
   go to P10-07/08; fps on a real GPU is the owner's.
 - [ ] **P10-02 Art direction** (S) — `docs/art-direction.md`, golden shots (`npm run shot -- --golden`).
+  Round 1 shipped; waiting for the owner's review. The tokens are in `client/src/ui/tokens.ts`: clay day and lamplight
+  night, with the reserved "needs you" hue `#cf2f8b`. `theme:check` enforces ΔE ≥ 12. Shots:
+  `docs/progress/shots/p10-02-round1-*`.
 - [x] **P10-03 Renderer and lighting** (M) — done: neutral tone mapping with an exposure per hour, `low`/`medium`/`high`
   tiers with tiered sun shadows (`render3d/scene.ts`), a sky gradient and environment map (`render3d/sky.ts`),
   [ADR 0009](docs/adr/0009-rendering-tiers-and-light.md). Standard-lite materials moved to P10-05: Lambert stays until
@@ -732,9 +735,12 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
 - [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`.
 - [ ] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip.
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
-- [ ] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
+- [x] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
   the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
   - [x] server profile (GET/PUT /api/profile, <dataDir>/profile.json)
+  - [x] client: the Settings → Boss editor (`ui/dialogs.ts`, `ui/boss-look.ts`) and `net/profile.ts` (fetch, cache,
+    save). The seed comes from the owner id (`seedOf`), the outfit tints the rig and the capsules, and the Boss wears no
+    badge.
 - [ ] **P10-14 The Boss director** (M, trimmed in v2) — pure `client/src/core/boss/director.ts`: arrive, visit after
   a confirmed owner action, neutral check-ins past waiting agents, coffee, leave; queue, cooldown, ≤ 6 errands per hour.
   No "idle → working means you prompted" trigger.

@@ -11,7 +11,7 @@ import { BOSS_ID } from '../core/boss/ids';
 import { Sim } from '../core/sim/sim';
 import { BOSS_LABEL_PRIORITY, declutter, labelFor } from './labels';
 import { pickCandidates } from './pick';
-import { dirYaw, isSeatedPose, lookColors, poseRig, SEAT_Y, HIP_Y, turnTowards } from './pose';
+import { characterColors, dirYaw, isSeatedPose, lookColors, poseRig, SEAT_Y, HIP_Y, turnTowards, wearsBadge } from './pose';
 import { cappedDpr } from './scene';
 import { TILE_M, UNIT_M } from './units';
 
@@ -195,6 +195,21 @@ describe('poses', () => {
   it('looks are deterministic per seed and differ between seeds', () => {
     expect(lookColors(5, false)).toEqual(lookColors(5, false));
     expect(lookColors(5, false).shirt).not.toBe(lookColors(6, false).shirt);
+  });
+
+  it("the Boss wears the owner's outfit and hair colour; agents keep their seed's look (P10-13)", () => {
+    const paint = { outfit: '#5b7f5c', hairColor: '#8e3b22' };
+    const boss = characterColors(BOSS_ID, 9, false, paint);
+    expect(boss).toEqual({ ...lookColors(9, false), shirt: '#5b7f5c', hair: '#8e3b22' });
+    // without a profile yet, the Boss looks like its seed
+    expect(characterColors(BOSS_ID, 9, false, null)).toEqual(lookColors(9, false));
+    // an agent never takes the Boss's colours
+    expect(characterColors('claude-code:default:s1', 9, false, paint)).toEqual(lookColors(9, false));
+  });
+
+  it('every agent wears a provider badge; the Boss does not (it is no provider)', () => {
+    expect(wearsBadge('claude-code:default:s1')).toBe(true);
+    expect(wearsBadge(BOSS_ID)).toBe(false);
   });
 });
 

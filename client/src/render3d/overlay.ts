@@ -11,17 +11,19 @@ import type { CameraRig } from './camera';
 export interface HeadSource {
   headPoint(c: Character, out: THREE.Vector3): THREE.Vector3;
 }
+import { ALERT_HUE, CLAY_DAY } from '../ui/tokens';
 import { declutter, labelFor, type LabelView } from './labels';
 import { tm, WALL_H } from './units';
 
+// colours: the design tokens (ui/tokens.ts) as CSS custom properties; the alert bubble is the reserved "needs you" hue
 const CSS = `
 .ao-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; font: 12px/1.25 system-ui, sans-serif; }
 .ao-overlay [hidden] { display: none !important; }
 .ao-label { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   transform: translate(-50%, -100%); white-space: nowrap; will-change: transform; }
 .ao-bubble { max-width: 220px; overflow: hidden; text-overflow: ellipsis; padding: 3px 8px; border-radius: 10px;
-  background: var(--panel-solid, #fff); color: var(--text, #222); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
-.ao-bubble.alert { background: #ffb347; color: #3a2300; font-weight: 600; animation: ao-pulse 1.1s ease-in-out infinite; }
+  background: var(--panel, ${CLAY_DAY.panel}); color: var(--text, ${CLAY_DAY.text}); box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.ao-bubble.alert { background: var(--alert, ${ALERT_HUE}); color: var(--alert-text, ${CLAY_DAY.alertText}); font-weight: 600; animation: ao-pulse 1.1s ease-in-out infinite; }
 .ao-bubble.shell { background: #2f3640; color: #e8f0ff; }
 .ao-bubble.deliver { background: #fff4d6; color: #4a3500; }
 .ao-name { padding: 1px 6px; border-radius: 8px; background: rgba(20,22,26,.72); color: #fff; font-size: 11px;
@@ -32,12 +34,11 @@ const CSS = `
 .ao-name i[data-shape='triangle'] { border-radius: 0; clip-path: polygon(50% 0, 100% 100%, 0 100%); width: 8px; height: 8px; }
 .ao-name i[data-shape='hexagon'] { border-radius: 0; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); width: 8px; }
 .ao-name i[data-shape='star'] { border-radius: 0; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); width: 9px; height: 9px; }
-.ao-name.selected { background: var(--accent, #3b7bd8); }
+.ao-name.selected { background: var(--accent, ${CLAY_DAY.accent}); color: var(--accent-text, ${CLAY_DAY.accentText}); }
 .ao-icon { font-size: 16px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
 .ao-room { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); padding: 2px 10px; border-radius: 6px;
-  background: rgba(255,255,255,.82); color: #2a2d33; font-weight: 600; font-size: 12px; white-space: nowrap;
-  box-shadow: 0 1px 4px rgba(0,0,0,.12); }
-@media (prefers-color-scheme: dark) { .ao-room { background: rgba(28,31,37,.85); color: #e6e8ec; } }
+  background: color-mix(in srgb, var(--panel, ${CLAY_DAY.panel}) 85%, transparent); color: var(--text, ${CLAY_DAY.text}); font-weight: 600; font-size: 12px;
+  white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .ao-room.party { background: #ffe066; color: #3a2c00; }
 .ao-room.alarm { background: #e5383b; color: #fff; animation: ao-glow 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ao-bubble.alert, .ao-room.alarm { animation: none; } }

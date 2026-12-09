@@ -1,7 +1,8 @@
 // Rigged characters (P3-02..P3-04): one skinned mesh per agent from the pipeline's GLB (ADR 0004, ADR 0005), an
 // AnimationMixer with crossfades between base clips, procedural pose layers for what the clips lack (typing, raised
 // hand while seated, sleep, popcorn…), a per-character tint from the seed, and instanced attachments (provider badge,
-// subagent lanyard, held items) placed from bone matrices so they cost a fixed number of draw calls.
+// subagent lanyard, held items) placed from bone matrices so they cost a fixed number of draw calls. The Boss's tint is
+// the owner's outfit, and it wears no badge (P10-13).
 // Reads the sim's characters; never writes them. Falls back to capsule people (characters.ts) until the model loads.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -10,7 +11,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { CharacterProfile, RigBone, RigClip } from '../../../shared/character-profile';
 import type { Character } from '../core/sim/character';
 import type { HeldItem, Pose } from '../core/vocab';
-import { dirYaw, isSeatedPose, lookColors, poseRig, turnTowards } from './pose';
+import { BOSS_ID } from '../core/boss/ids';
+import { characterColors, dirYaw, isSeatedPose, poseRig, turnTowards, wearsBadge, type BossPaint } from './pose';
 import { addRim, type RimUniform } from './rim';
 import { mx, mz } from './units';
 
@@ -83,6 +85,8 @@ interface Rigged {
   rest: Map<THREE.Bone, THREE.Quaternion>;
   yaw: number;
   material: THREE.MeshLambertMaterial;
+  /** The colour of the `_tint` slot (the shirt or top), live in the shader. */
+  tint: THREE.Color;
   /** The material's own color, and the day/night gain last applied to it. */
   base: THREE.Color;
   gain: number;
@@ -167,6 +171,15 @@ export class RigView {
   }
   /** The sun casts shadows: characters cast them (set before the first sync). */
   castShadows = false;
+  /** The owner's colours for the Boss (null until the profile loads). */
+  private bossPaint: BossPaint | null = null;
+
+  /** The Boss's outfit changed: retint it in place (the rigged models have one tint slot, so hair stays as modelled). */
+  setBossLook(paint: BossPaint | null): void {
+    this.bossPaint = paint;
+    const r = this.chars.get(BOSS_ID);
+    if (r && paint) r.tint.set(paint.outfit);
+  }
 
   constructor(readonly model: RigModel) {
     this.root.name = 'rigged-characters';
@@ -211,8 +224,9 @@ export class RigView {
     });
     if (!mesh) throw new Error('character model has no skinned mesh');
     const sm = mesh as THREE.SkinnedMesh;
-    const look = lookColors(c.info.seed, c.info.kind === 'sub');
-    const material = tintedMaterial(sm.material as THREE.Material, new THREE.Color(look.shirt), this.rimUniform);
+    const look = characterColors(c.id, c.info.seed, c.info.kind === 'sub', this.bossPaint);
+    const tint = new THREE.Color(look.shirt);
+    const material = tintedMaterial(sm.material as THREE.Material, tint, this.rimUniform);
     sm.material = material;
     sm.frustumCulled = false;
     sm.castShadow = this.castShadows;
@@ -238,7 +252,7 @@ export class RigView {
     this.root.add(root);
     const rest = new Map<THREE.Bone, THREE.Quaternion>();
     for (const b of Object.values(bones)) if (b) rest.set(b, b.quaternion.clone());
-    return { root, mesh: sm, mixer, actions, current: null, bones, rest, yaw: dirYaw(c.dir), material, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
+    return { root, mesh: sm, mixer, actions, current: null, bones, rest, yaw: dirYaw(c.dir), material, tint, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
   }
 
   private play(r: Rigged, clip: RigClip): void {
@@ -340,7 +354,7 @@ export class RigView {
         tmpV.setFromMatrixPosition(chest.matrixWorld);
         at.copy(tmpV).addScaledVector(fwd, 0.17).addScaledVector(right, 0.08);
         at.y += 0.05;
-        this.badges.setMatrixAt(i, tmpM.compose(at, tmpQ, ONE));
+        this.badges.setMatrixAt(i, wearsBadge(c.id) ? tmpM.compose(at, tmpQ, ONE) : ZERO);
         this.badges.setColorAt(i, tmpC.set(this.providerColors.get(c.info.provider) ?? '#888888'));
         if (r.sub) {
           at.copy(tmpV).addScaledVector(fwd, 0.18).addScaledVector(right, -0.06);

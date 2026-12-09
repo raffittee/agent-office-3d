@@ -17,6 +17,9 @@ the phase.
 - [ ] Look at the Boss's corner: [shots/p10-22-boss-corner-1330.png](shots/p10-22-boss-corner-1330.png),
   [shots/p10-23-boss-seated.png](shots/p10-23-boss-seated.png) (the "Boss" tag in the reception). In `npm run demo`,
   Settings → "Show the Boss" turns it off.
+- [ ] Art direction round 1: judge `docs/progress/shots/p10-02-round1-*`. That's the four golden shots, the UI in light
+  and dark, and Settings → Boss; the questions are in [docs/art-direction.md](../art-direction.md). The "needs you"
+  colour is now magenta-pink `#cf2f8b`, no longer orange.
 
 ## Log
 
@@ -69,3 +72,20 @@ the phase.
 - **In progress:** P10-26 input router (branch `feat/p10-26-input-router`).
 - **Next:** merge the router; Task 7 (tokens, reserved "needs you" hue, Boss editor; finishes P10-02 round 1 and
   P10-13); then the wave 3 plan (P10-07..09 humans by default, P10-24 anchored card).
+
+### 2026-12-09 10:00
+
+- **P10-02 round 1 shipped, P10-13 done.** `client/src/ui/tokens.ts` is the one colour source:
+  - Clay day: cream `#efe6d8`, terracotta accent `#a84a2a`, sage ok `#4f7a52`.
+  - Lamplight night: blue-grey `#191e26`, lamp-amber accent `#e0a458`.
+  - `installTokens()` writes the CSS custom properties at startup; `styles.css` and `ui.css` only use them.
+- The reserved "needs you" hue is `#cf2f8b` (magenta-pink).
+  - It is ΔE 22.4 from the nearest colour, the startup accent `#ff4f8b`. The plan's `#e8467c` was only 7.2 from it.
+  - `theme:check` rejects accents within ΔE 12; tests also cover the badges, the Boss's outfits and the UI tokens.
+- Settings → Boss: name, outfit and hair swatches, "Shuffle look" and Save.
+  - Save sends `PUT /api/profile`, then calls `world.setBoss`.
+  - The seed is `hash32("boss:" + ownerId)`.
+  - The Boss has lost its chest badge. Its outfit tints the robot, the human (`?humans=1`) and the capsules.
+- Checks: 920 tests pass (83 files); golden 162/161/112/73. Shots and rules are in
+  [docs/art-direction.md](../art-direction.md).
+- **Needs the owner:** art direction round 1 (above).

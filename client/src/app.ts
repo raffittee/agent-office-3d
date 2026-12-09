@@ -1,5 +1,7 @@
 // Ported from habblaud client/src/app.ts (MIT, © 2026 Márcio Junior)
 // The client app: store (data) → world (canvas) → UI (panels).
+import { seedOf } from './core/boss/boss';
+import { loadProfile } from './net/profile';
 import { OfficeStore } from './net/store';
 import { parseQuality } from './render3d/scene';
 import { createWorld, DEFAULT_WORLD_SETTINGS } from './render3d/world';
@@ -23,6 +25,8 @@ export function start(): void {
   const world = createWorld(canvas, labels, store, theme ? { ...settings, theme } : settings, quality);
   createUI(uiRoot, store, world);
   store.connect();
+  // the owner's profile (P10-13): the Boss's name, look and seed. loadProfile never rejects (cache, then defaults).
+  void loadProfile().then((p) => world.setBoss(p.name, p.look, seedOf(p.ownerId)));
 
   // Handy for debugging from the browser console.
   Object.assign(window, { agentOffice: { store, world, themes } });

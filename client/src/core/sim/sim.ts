@@ -8,7 +8,7 @@ import { mulberry32 } from '../../../../shared/hash';
 import { t } from '../../../../shared/i18n';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/protocol';
 import { COL_W, COMPACT_DELAY_MS, DISMANTLE_DELAY_MS, FOOT_DX, FOOT_DY, MISSING_DEBOUNCE_MS, RUN_SPEED, TILE, WALK_SPEED } from '../constants';
-import { BossActor, bossInfo } from '../boss/boss';
+import { BOSS_DEFAULT_SEED, BossActor, bossInfo } from '../boss/boss';
 import { assembleBuilding, type BuildingLayout } from '../layout/building';
 import { RECEPTION_ID } from '../layout/core';
 import { columnsFor, inRect } from '../layout/geometry';
@@ -72,8 +72,6 @@ const INITIAL_LOUNGE_MIN_IDLE_MS = 90_000;
 /** Nobody goes for an outing in the first seconds after the page opens. */
 const INITIAL_OUTING_DELAY_MS = 5_000;
 const ENTER_MS = 180;
-/** The Boss's look and random stream, fixed until the owner's profile gives it one (P10-13). */
-const BOSS_SEED = 0x0b055;
 
 function between(rng: () => number, a: number, b: number): number {
   return a + rng() * (b - a);
@@ -511,13 +509,17 @@ export class Sim {
 
   // =================================================================== the Boss
 
-  /** Turns the Boss on or off; on, it sits at the boss desk. `name` renames a Boss that is already there. */
-  setBoss(on: boolean, name: string = t('Boss')): void {
+  /**
+   * Turns the Boss on or off; on, it sits at the boss desk. `name` renames a Boss that is already there; `seed` (from
+   * the owner's profile, boss.ts seedOf) gives it its own look and random stream, kept until another one comes.
+   */
+  setBoss(on: boolean, name: string = t('Boss'), seed?: number): void {
     if (!on) {
       this.boss = null;
       return;
     }
-    if (!this.boss) this.boss = new BossActor(bossInfo(name, BOSS_SEED), mulberry32(BOSS_SEED));
+    const nextSeed = seed ?? this.boss?.ch.info.seed ?? BOSS_DEFAULT_SEED;
+    if (!this.boss || this.boss.ch.info.seed !== nextSeed) this.boss = new BossActor(bossInfo(name, nextSeed), mulberry32(nextSeed));
     else if (this.boss.ch.info.name !== name) this.boss.ch.info = { ...this.boss.ch.info, name };
     this.seatBoss();
   }

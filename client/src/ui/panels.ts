@@ -117,7 +117,8 @@ export function createFeed(store: OfficeStore, world: WorldApi): HTMLElement {
   return root;
 }
 
-const LEVEL_COLORS: Record<NoticeLevel, string> = { info: '#3b7bd8', success: '#2e9d4f', warn: '#e0861f', alert: '#d9534f' };
+// the design tokens (ui/tokens.ts); 'alert' notices are almost all "needs you", so they take the reserved hue
+const LEVEL_COLORS: Record<NoticeLevel, string> = { info: 'var(--accent)', success: 'var(--ok)', warn: 'var(--warn)', alert: 'var(--alert)' };
 
 export function createToasts(store: OfficeStore, world: WorldApi): HTMLElement {
   const root = el('div', 'ui-toasts');

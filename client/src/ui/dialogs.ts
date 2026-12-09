@@ -1,8 +1,12 @@
-// Settings (the theme picker, P4-09, and the world options) and the help/shortcuts dialog (P2-10).
+// Settings (the theme picker, P4-09, the world options and the Boss, P10-13) and the help/shortcuts dialog (P2-10).
 import { t } from '../../../shared/i18n';
+import { NAME_MAX, type BossLook, type Profile } from '../../../shared/profile';
+import { seedOf } from '../core/boss/boss';
+import { loadProfile, saveProfile } from '../net/profile';
 import type { WorldApi, WorldSettings } from '../render3d/world';
 import { themes, type ThemeEntry } from '../themes/registry';
 import { notificationState, type Alerts } from './alerts';
+import { HAIR_SWATCHES, OUTFIT_SWATCHES, shuffleLook, swatchIndex, type Swatch } from './boss-look';
 import { button, el, prefs } from './dom';
 
 export const SETTINGS_KEY = 'world';
@@ -181,6 +185,147 @@ function alertSettings(alerts: Alerts): HTMLElement[] {
   ];
 }
 
+/** A colour select over a swatch list, with a chip showing the colour. A hand-edited colour shows as "Custom". */
+function swatchSelect(label: string, list: readonly Swatch[], value: string, onChange: (color: string) => void): { row: HTMLElement; set(color: string): void; select: HTMLSelectElement } {
+  const row = el('label', 'ui-field');
+  const right = el('span', 'ui-swatch-pick');
+  const chip = el('span', 'ui-swatch');
+  chip.setAttribute('aria-hidden', 'true');
+  const s = el('select');
+  const set = (color: string) => {
+    const i = swatchIndex(list, color);
+    const options = list.map((sw) => [sw.color, t(sw.name)] as const);
+    s.replaceChildren(
+      ...(i < 0 ? [[color, t('Custom ({0})', [color])] as const] : []).concat(options).map(([v, text]) => {
+        const o = el('option', '', text);
+        o.value = v;
+        return o;
+      }),
+    );
+    s.value = i < 0 ? color : list[i]!.color;
+    chip.style.background = color;
+  };
+  s.addEventListener('change', () => {
+    chip.style.background = s.value;
+    onChange(s.value);
+  });
+  set(value);
+  right.append(chip, s);
+  row.append(label, right);
+  return { row, set, select: s };
+}
+
+/** Is this a name the server will take (1 to NAME_MAX printable characters once trimmed)? */
+function nameProblem(raw: string): string | null {
+  const name = raw.trim();
+  // eslint-disable-next-line no-control-regex
+  if (!name || [...name].length > NAME_MAX || /[\u0000-\u001f\u007f-\u009f]/.test(name)) return t('Enter a name of 1 to {0} characters.', [NAME_MAX]);
+  return null;
+}
+
+/**
+ * Settings → Boss (P10-13): who the Boss is (name) and how they look (outfit and hair colour; "Shuffle look" picks
+ * new ones). The profile loads from the server each time Settings opens; saving PUTs /api/profile and, once the server
+ * has it, puts the new Boss in the office. Nothing here reads account data.
+ */
+function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<WorldSettings>) => void): HTMLElement[] {
+  const wrap = el('form', 'ui-boss');
+  wrap.noValidate = true;
+  wrap.setAttribute('aria-busy', 'true');
+  const status = el('p', 'ui-boss-status', t('Loading the profile…'));
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  let profile: Profile | null = null;
+  let look: BossLook | null = null;
+
+  const nameRow = el('label', 'ui-field');
+  const name = el('input', 'ui-input');
+  name.type = 'text';
+  name.maxLength = NAME_MAX;
+  name.autocomplete = 'off';
+  name.spellcheck = false;
+  name.required = true;
+  name.id = 'ui-boss-name';
+  const nameErr = el('p', 'ui-field-error');
+  nameErr.id = 'ui-boss-name-error';
+  nameErr.hidden = true;
+  name.setAttribute('aria-describedby', nameErr.id);
+  nameRow.append(t('Name'), name);
+  const outfit = swatchSelect(t('Outfit colour'), OUTFIT_SWATCHES, OUTFIT_SWATCHES[0]!.color, (c) => {
+    if (look) look = { ...look, outfit: c };
+  });
+  const hair = swatchSelect(t('Hair colour'), HAIR_SWATCHES, HAIR_SWATCHES[0]!.color, (c) => {
+    if (look) look = { ...look, hairColor: c };
+  });
+  const shuffle = button(t('Shuffle look'), t('Pick a new outfit and hair colour'), () => {
+    if (!look) return;
+    look = shuffleLook(look);
+    outfit.set(look.outfit);
+    hair.set(look.hairColor);
+    say(t('New look picked. Save to keep it.'));
+  });
+  const save = el('button', 'ui-btn on', t('Save'));
+  save.type = 'submit';
+  const actions = el('div', 'ui-boss-actions');
+  actions.append(shuffle, save);
+  const fields = [name, outfit.select, hair.select, shuffle, save];
+  const busy = (on: boolean) => {
+    wrap.setAttribute('aria-busy', String(on));
+    for (const f of fields) f.disabled = on;
+  };
+  const say = (text: string, error = false) => {
+    status.textContent = text;
+    status.classList.toggle('err', error);
+  };
+  const showNameError = (problem: string | null) => {
+    nameErr.textContent = problem ?? '';
+    nameErr.hidden = !problem;
+    name.setAttribute('aria-invalid', String(!!problem));
+  };
+  name.addEventListener('input', () => {
+    if (name.getAttribute('aria-invalid') === 'true') showNameError(nameProblem(name.value));
+  });
+
+  busy(true);
+  void loadProfile().then((p) => {
+    profile = p;
+    look = { ...p.look };
+    name.value = p.name;
+    outfit.set(look.outfit);
+    hair.set(look.hairColor);
+    busy(false);
+    say('');
+  });
+
+  wrap.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!profile || !look) return;
+    const problem = nameProblem(name.value);
+    showNameError(problem);
+    if (problem) {
+      name.focus();
+      return;
+    }
+    busy(true);
+    say(t('Saving…'));
+    saveProfile({ ...profile, name: name.value.trim(), look })
+      .then((saved) => {
+        profile = saved;
+        look = { ...saved.look };
+        name.value = saved.name;
+        world.setBoss(saved.name, saved.look, seedOf(saved.ownerId));
+        say(t('Saved. The Boss is {0}.', [saved.name]));
+      })
+      .catch((err: unknown) => {
+        say(t('Could not save: {0}. Check that the office server is running, then try again.', [err instanceof Error ? err.message : String(err)]), true);
+      })
+      .finally(() => busy(false));
+  });
+
+  wrap.append(nameRow, nameErr, outfit.row, hair.row, actions, status);
+  return [toggle(t('Show the Boss'), showBoss, (v) => set({ showBoss: v })), wrap];
+}
+
 /** The night brightness option closest to a stored value. */
 function nightKey(v: number): '0.4' | '0.6' | '0.85' | '1' {
   const opts = [0.4, 0.6, 0.85, 1] as const;
@@ -214,7 +359,6 @@ export function openSettings(root: HTMLElement, world: WorldApi, alerts?: Alerts
         ['lively', t('Often')],
       ], (v) => set({ liveliness: v })),
       toggle(t('Camera follows the selected agent'), o.followSelected, (v) => set({ followSelected: v })),
-      toggle(t('Show the Boss'), o.showBoss, (v) => set({ showBoss: v })),
       select(t('Characters'), o.characters, [
         ['rigged', t('Robots')],
         ['capsule', t('Simple shapes')],
@@ -255,6 +399,8 @@ export function openSettings(root: HTMLElement, world: WorldApi, alerts?: Alerts
         ['cut', t('Cut down')],
         ['hide', t('Hidden')],
       ], (v) => set({ cutaway: v })),
+      el('h3', 'ui-section', t('Boss')),
+      ...bossSettings(world, o.showBoss, set),
       ...(alerts ? [el('h3', 'ui-section', t('Sounds and notifications')), ...alertSettings(alerts)] : []),
     ],
     close,

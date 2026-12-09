@@ -10,6 +10,9 @@ the phase.
 ## Needs the owner (batched)
 
 - [ ] Slice 1: run `/?humans=1&stats=1` on your GPU and note the fps (30 sessions; compare with `/?stats=1`, the robot) in `docs/spikes/humans.md`.
+- [ ] Look at the humans: [office, 30 humans](../spikes/humans/office-30-human-6k.png) vs
+  [robots](../spikes/humans/office-30-robot.png), [close-up](../spikes/humans/closeup-6k-desk.png). Faces are a few
+  pixels wide at the closest zoom: judge them on your screen with `npm run demo` and `/?humans=1`.
 - [ ] Slice 2: judge the golden shots, round 1 of 2.
 - [ ] Look at the Boss's corner: [shots/p10-22-boss-corner-1330.png](shots/p10-22-boss-corner-1330.png),
   [shots/p10-23-boss-seated.png](shots/p10-23-boss-seated.png) (the "Boss" tag in the reception). In `npm run demo`,
@@ -53,3 +56,16 @@ the phase.
 - **In progress:** P10-01 human spike on branch `feat/p10-01-human-spike`.
 - **Next:** merge the spike, then wave 2 plan (P10-02 art direction tokens; P10-12/13 profile + Boss look; P10-07..09
   humans if the spike passes).
+
+### 2026-12-09 09:10
+
+- **P10-01 done, PASS** (merged `3de19ae`): Quaternius humans at 6k triangles, 23 joints, 1 draw call, no textures,
+  ~155 KB each (`human-m`, `human-f`). 30 sessions: 155 draw calls (robot 163), 1.45× the robot's on-screen triangles.
+  Animations retargeted from the Universal Animation Library. ADR 0008 accepted: humans are the target; slices 3 and 4
+  don't swap. `?humans=1` shows them; the robot stays default until P10-07. Known issues for P10-07: seated humans sit
+  0.32 m behind the seat, typing arms too high, pale bits at collar/waist when seated, desks look low at 1.75 m.
+- **P10-13 part 1 done** (`5b47164`): `GET`/`PUT /api/profile` → `<dataDir>/profile.json` (UUID owner id, strict
+  validation, 4 KB cap, atomic write, guard tested). 790 tests pass.
+- **In progress:** P10-26 input router (branch `feat/p10-26-input-router`).
+- **Next:** merge the router; Task 7 (tokens, reserved "needs you" hue, Boss editor; finishes P10-02 round 1 and
+  P10-13); then the wave 3 plan (P10-07..09 humans by default, P10-24 anchored card).

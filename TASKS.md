@@ -767,7 +767,7 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   runs 2 h of the seeded demo with and without the Boss (cold and warm start) and compares every agent every 100 ms.
 - [ ] **P10-24 Picking and the anchored card** (M) — `render3d/pick.ts` (ray → ground → tile, reusing
   `camera.groundAt`), `core/input/interactables.ts`, the one request card moved next to the agent (non-modal dialog,
-  edge pinning, stale close), `N` = next agent that needs you; action-safety tests (design R5).
+  edge pinning, stale close), `J` = next agent that needs you (`n` already toggles names); action-safety tests (design R5).
 - [ ] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
   seams), Settings → Privacy → Reset local data, "Hide project names".
 - [ ] **P10-26 Input router and `PlayerCommand`** (M) — one router replaces the global keydown switch and the

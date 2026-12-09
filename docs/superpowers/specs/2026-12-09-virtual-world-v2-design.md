@@ -189,7 +189,7 @@ team recommended; where this section and the text above differ, this section win
 - **R4 Input router (P10-26).** Replaces the global keydown switch in `ui/index.ts` and its synthetic re-dispatch to
   the camera; keeps the typing-target check (adds `contenteditable`); matches keys case-insensitively; calls
   `stopPropagation`. Layers: UI/dialog > card > walk > selection > camera. **Esc closes exactly one layer per press**
-  in that order. Camera keys (WASD/Q/E/F) stay the camera's; `B` stays bubbles; walk mode is `G`; `N` = next agent
+  in that order. Camera keys (WASD/Q/E/F) stay the camera's; `B` stays bubbles; walk mode is `G`; `J` = next agent
   that needs you; `L` toggles the sidebar.
 - **R5 Anchored card.** The one existing request card (`ui/requests.ts`) is moved next to the agent, never cloned (no
   double submit). It is a non-modal `role="dialog"`, takes focus on open, returns focus on close, and is announced.

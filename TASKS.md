@@ -860,8 +860,12 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   `visit` and `return` queue steps on `boss.ch.queue` that wait for the Boss runner (P10-17); `commands.test.ts` reruns
   the honesty check with commands flowing (agents identical).
 
-- [ ] **P10-28 Blinking** (S) — the people blink at random intervals (the eyes close to the lid colour, no morph
-  targets needed); off under reduced motion. (in progress: feat/p10-28-people-polish)
+- [x] **P10-28 Blinking** (S) — the people blink at random intervals (the eyes close to the lid colour, no morph
+  targets needed); off under reduced motion.
+  Done: `render3d/blink.ts` (`BlinkState`: 2.5 to 6 s gaps from the seed, ~150 ms, 12% doubles; asleep = closed, reduced
+  motion = open, a long gap restarts the schedule) and a per-character `uBlink` over the `_blink` eye mask (colour only: eyes mix
+  to the skin colour x 0.8), updated only while on screen. Visible at the closest zoom (faintly, on light skin) and
+  clearly in the drawer and close-ups; not at the overview zoom. Shots: `docs/progress/shots/p10-28-blink-*.png`.
 - [x] **P10-29 Stride matching** (S) — walk and run clip speed follows the character's real ground speed, so feet
   don't skate.
   Done: `render3d/stride.ts` (`StrideTracker`, `strideScale`, clamp 0.6 to 1.7, teleport guard), `RigView` sets the walk and run

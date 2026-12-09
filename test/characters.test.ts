@@ -379,3 +379,83 @@ describe('stride matching on the committed models (P10-29)', () => {
     expect(rig.strideOf('o')!.speed).toBeCloseTo(1.6, 1);
   });
 });
+
+// ---------------------------------------------------------------- blinking (P10-28)
+
+describe('blinking on the committed models (P10-28)', () => {
+  const standing = (id: string, over: Partial<AgentInfo> = {}): Character => {
+    const c = new Character(info(id, over));
+    c.x = 100;
+    c.y = 100;
+    c.pose = 'stand';
+    c.dir = 'down';
+    return c;
+  };
+  /** Runs `seconds` at 60 Hz and returns the eye-closed amount after each frame. */
+  function eyes(rig: RigView, c: Character, seconds: number, visible = true): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      rig.sync([c], 1 / 60, () => visible);
+      out.push(rig.blinkOf(c.id)!);
+    }
+    return out;
+  }
+
+  it('a person on screen blinks within 7 s, and the eyes are open the rest of the time', () => {
+    const rig = viewOf('human-m-parted');
+    const out = eyes(rig, standing('b', { seed: 77 }), 7);
+    expect(Math.max(...out)).toBeGreaterThan(0.95);
+    expect(out.filter((v) => v === 0).length).toBeGreaterThan(out.length * 0.8);
+  });
+
+  it('the robot has no eyes to close: its shader has no blink mask', () => {
+    const rig = viewOf('robot');
+    const out = eyes(rig, standing('r'), 8);
+    expect(Math.max(...out)).toBe(0);
+  });
+
+  it('a person asleep keeps their eyes closed, and wakes with them open', () => {
+    const rig = viewOf('human-f-long');
+    const { c } = seated('z', 'down', 'sleep', { look: 'f' });
+    expect(new Set(eyes(rig, c, 3).slice(1))).toEqual(new Set([1]));
+    c.pose = 'type';
+    expect(eyes(rig, c, 0.1)[0]).toBe(0);
+  });
+
+  it('nobody blinks under reduced motion, then they do again', () => {
+    const rig = viewOf('human-m-parted');
+    const c = standing('m', { seed: 5 });
+    rig.reducedMotion = () => true;
+    expect(Math.max(...eyes(rig, c, 20))).toBe(0);
+    rig.reducedMotion = () => false;
+    expect(Math.max(...eyes(rig, c, 8))).toBeGreaterThan(0.95);
+  });
+
+  it('an off-screen person does not blink, and comes back with the eyes open and no burst (Review Focus 4)', () => {
+    const rig = viewOf('human-m-parted');
+    const c = standing('o', { seed: 12 });
+    eyes(rig, c, 3);
+    const frozen = rig.blinkOf('o')!;
+    expect(Math.max(...eyes(rig, c, 30, false))).toBe(frozen);
+    const back = eyes(rig, c, 1.5);
+    expect(back[0]).toBe(0);
+    let blinks = 0;
+    for (let i = 1; i < back.length; i++) if (back[i - 1] === 0 && back[i]! > 0) blinks++;
+    expect(blinks).toBeLessThanOrEqual(2); // at most one blink, which may be a double
+  });
+
+  it('the shader reads the eye mask as the fourth slot and mixes toward the skin colour (a fresh program for a changed shader)', () => {
+    const rig = viewOf('human-m-parted');
+    const c = standing('s');
+    rig.sync([c], 0.1, () => true);
+    const material = (rig as unknown as { chars: Map<string, { material: THREE.MeshLambertMaterial }> }).chars.get('s')!.material;
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <emissivemap_fragment>' };
+    material.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.vertexShader).toContain('attribute float _blink;');
+    expect(shader.vertexShader).toContain('vSlots = vec4(_tint, _skin, _hair, _blink);');
+    expect(shader.fragmentShader).toContain('varying vec4 vSlots;');
+    expect(shader.fragmentShader).toContain('vSlots.w * uBlink');
+    expect(shader.uniforms.uBlink).toBeDefined();
+    expect(material.customProgramCacheKey()).toContain('blink');
+  });
+});

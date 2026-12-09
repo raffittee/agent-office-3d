@@ -89,3 +89,14 @@ the phase.
 - Checks: 920 tests pass (83 files); golden 162/161/112/73. Shots and rules are in
   [docs/art-direction.md](../art-direction.md).
 - **Needs the owner:** art direction round 1 (above).
+
+### 2026-12-09 10:30
+
+- **Wave 2 done:** P10-26 input router merged (`e6c066f`; `J` = next agent that needs you, `L` = list, Esc closes
+  one layer per press; P10-27 `PlayerCommand` split out); P10-13 Boss profile + editor and P10-02 round 1 tokens
+  (`1d9425d`; reserved "needs you" hue `#cf2f8b`). 920 tests pass.
+- **Wave 3 started** ([plan](../superpowers/plans/2026-12-09-v2-wave-3.md)): humans by default + appearance v2
+  (P10-07/08/09, on `phase-10`) and the anchored request card + `PlayerCommand` (P10-24/27, branch
+  `feat/p10-24-anchored-card`), in parallel.
+- **Next after wave 3:** wave 4 = walk mode (P10-17), the trimmed director + presence + interactive tie-in
+  (P10-14/15/16), HUD-first UI (P10-11); then wave 5 = visitor seams (P10-25) and perf/close (P10-18).

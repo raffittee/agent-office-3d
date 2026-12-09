@@ -188,7 +188,13 @@ function handleProfile(req: IncomingMessage, res: ServerResponse, store: NonNull
       if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new HttpError(400, 'profile must be an object');
       const checked = validateProfile({ ...body, ownerId: store.read().profile.ownerId });
       if (!checked.ok) throw new HttpError(400, checked.error);
-      store.write(checked.value);
+      try {
+        store.write(checked.value);
+      } catch (e) {
+        // read-only data folder, a file in the way, no permission: say so instead of a bare 500
+        if (e instanceof Error && e.name === 'DataFolderError') throw new HttpError(503, "the data folder isn't writable");
+        throw e;
+      }
       sendJson(res, 200, { profile: checked.value });
     })
     .catch((err: unknown) => sendError(res, err));

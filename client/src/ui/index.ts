@@ -15,6 +15,7 @@ import { createHud } from './hud';
 import { setOwnerActionSink } from './owner-actions';
 import { createFeed, createHoverTip, createToasts, createTopbar, quietToast } from './panels';
 import { trackPresence } from './presence-dom';
+import { withHudInset } from './card-anchor';
 import { createAnchoredCard, createRequests, pendingRequests } from './requests';
 import { createShell } from './shell';
 import { createSidebar } from './sidebar';
@@ -77,7 +78,12 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     world.setViewInsets(viewInsets);
   };
   // P10-24: a click on a waiting agent opens its request card next to it (the same card as the panel's)
-  const anchored = createAnchoredCard(root, store, world, requests, () => viewInsets);
+  let hudEl: HTMLElement | null = null;
+  const anchored = createAnchoredCard(root, store, world, requests, () => {
+    // keep clear of the HUD too: it is the way out of ambient mode
+    const r = hudEl?.getBoundingClientRect();
+    return withHudInset(viewInsets, r ? { top: r.top, bottom: r.bottom, width: r.width, height: r.height } : null, innerHeight);
+  });
   world.onRequestPick((agentId, requestId) => anchored.pick(agentId, requestId));
   world.onSelect(() => requestAnimationFrame(insets));
   addEventListener('resize', insets);
@@ -105,6 +111,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     feed,
   );
   root.append(hud.el);
+  hudEl = hud.el;
   const refreshHud = () => {
     const snap = store.snapshot;
     hud.update({ walking: walking(), ambient, boss: canWalk(sim), waitingCount: snap ? snap.agents.filter((a) => a.status === 'waiting').length : 0 });

@@ -68,7 +68,8 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
         world.select({ type: 'room', id: room.id }, { focus: true });
       });
       r.append(link);
-      if (a.gitBranch) r.append(el('span', '', `⎇ ${a.gitBranch}`));
+      // a branch name often carries the project or ticket name: hidden with the project names
+      if (a.gitBranch && !hide) r.append(el('span', '', `⎇ ${a.gitBranch}`));
       parts.push(r);
     }
 

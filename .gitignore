@@ -18,4 +18,7 @@ release/
 desktop/out/
 
 # Raw third-party packs (large; read locally by the asset pipeline, never committed)
-assets-incoming/*/
+assets-incoming/*
+!assets-incoming/README.md
+!assets-incoming/LICENSE*
+!assets-incoming/.gitkeep

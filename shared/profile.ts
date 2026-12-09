@@ -35,6 +35,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HEX = /^#[0-9a-f]{6}$/i;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+// zero-width and bidirectional-control characters: invisible, so a name could look like another or read backwards
+const INVISIBLE = /[​-‏‪-‮⁦-⁩﻿]/;
 
 const PROFILE_KEYS = ['v', 'ownerId', 'name', 'look'] as const;
 const LOOK_KEYS = ['skin', 'hair', 'hairColor', 'outfit', 'accessory'] as const;
@@ -43,6 +45,16 @@ const COLOR_KEYS = ['hairColor', 'outfit'] as const;
 
 export function defaultProfile(ownerId: string): Profile {
   return { v: 1, ownerId, name: 'Boss', look: { skin: 0, hair: 0, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 } };
+}
+
+/**
+ * The name once trimmed (and the problem with it, if any): 1 to NAME_MAX printable characters, no control, zero-width or
+ * bidi-control characters, so a name that looks empty or reads backwards is refused. The client checks with the same rule.
+ */
+export function checkName(raw: string): { ok: true; name: string } | { ok: false } {
+  const name = raw.trim();
+  if (!name || [...name].length > NAME_MAX || CONTROL.test(name) || INVISIBLE.test(name)) return { ok: false };
+  return { ok: true, name };
 }
 
 /** A random-UUID owner id (never an email or anything from an account)? */
@@ -66,8 +78,9 @@ export function validateProfile(x: unknown): { ok: true; value: Profile } | { ok
   if (x.v !== 1) return fail('v must be 1');
   if (!isOwnerId(x.ownerId)) return fail('ownerId must be a UUID');
   if (typeof x.name !== 'string') return fail('name is required');
-  const name = x.name.trim();
-  if (!name || [...name].length > NAME_MAX || CONTROL.test(name)) return fail(`name must be 1 to ${NAME_MAX} printable characters`);
+  const named = checkName(x.name);
+  if (!named.ok) return fail(`name must be 1 to ${NAME_MAX} printable characters`);
+  const name = named.name;
   const look = x.look;
   if (!isObject(look)) return fail('look is required');
   const extraLook = unknownKey(look, LOOK_KEYS);

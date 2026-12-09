@@ -69,3 +69,26 @@ export const prefs = {
     }
   },
 };
+
+/** The bit of an element `inertOthers` needs (so it can be tested without a DOM). */
+export interface InertTarget {
+  inert: boolean;
+}
+
+/**
+ * Makes everything in `parent` except `keep` inert (not clickable, not focusable, hidden from screen readers) and gives
+ * back the function that undoes exactly that: an element that was already inert stays inert. Used by modal dialogs, so
+ * the HUD, the Requests panel and the anchored card can't be reached behind one. An earlier dialog is made inert by a
+ * later one, and comes back to life when that one closes.
+ */
+export function inertOthers(parent: { children: ArrayLike<object> }, keep: unknown): () => void {
+  const changed: InertTarget[] = [];
+  for (const child of Array.from(parent.children) as InertTarget[]) {
+    if (child === keep || child.inert) continue;
+    child.inert = true;
+    changed.push(child);
+  }
+  return () => {
+    for (const c of changed) c.inert = false;
+  };
+}

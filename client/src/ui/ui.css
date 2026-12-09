@@ -96,6 +96,10 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.ui-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .ui-btn.on {
   background: var(--accent);
   border-color: var(--accent);
@@ -281,9 +285,9 @@
   min-height: 0;
   overflow: auto;
 }
-/* the request cards move left of an open drawer */
+/* the request cards move left of an open drawer (on narrow screens the drawer is a bottom sheet: see the 760px query) */
 .ui-drawer:not([hidden]) ~ .ui-requests {
-  right: 364px;
+  right: 396px;
 }
 .ui-drawer[hidden] {
   display: none;
@@ -467,6 +471,8 @@
 .ui-modal-back {
   position: absolute;
   inset: 0;
+  /* above every panel, the HUD (7), the Requests panel (5) and the anchored card (6) */
+  z-index: 20;
   background: rgba(0, 0, 0, 0.3);
   display: grid;
   place-items: center;
@@ -615,6 +621,21 @@
   }
   .ui-counters .ui-count:not(.alert) span {
     display: none;
+  }
+  /* the Requests panel stacks above the HUD (and the activity panel), full width, never off the screen */
+  .ui-requests,
+  .ui-drawer:not([hidden]) ~ .ui-requests {
+    right: 12px;
+    bottom: calc(var(--feed-h, 0px) + var(--hud-h, 0px) + 28px);
+    max-height: calc(100vh - var(--feed-h, 0px) - var(--hud-h, 0px) - 100px);
+  }
+  /* with the details sheet open (55vh plus its 32px of padding and a 12px margin), the HUD and then the cards sit on top of it */
+  .ui-drawer:not([hidden]) ~ .ui-hud {
+    bottom: calc(55vh + 56px);
+  }
+  .ui-drawer:not([hidden]) ~ .ui-requests {
+    bottom: calc(55vh + var(--hud-h, 0px) + 64px);
+    max-height: calc(45vh - var(--hud-h, 0px) - 132px);
   }
 }
 
@@ -867,6 +888,12 @@
 .ui-req-terminal {
   margin-left: auto;
 }
+.ui-req-stale {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--warn);
+}
 .ui-req-status {
   margin: 6px 0 0;
   font-size: 12px;
@@ -918,6 +945,7 @@
 .ui-anchor-bar .ui-btn {
   height: 28px;
 }
+
 .ui-anchor-center {
   margin-right: auto;
 }
@@ -1265,7 +1293,8 @@ html.shell-widget .ui-anchor-note {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  z-index: 4;
+  /* above the Requests panel (5) and the anchored card (6): the way out of ambient mode is never covered */
+  z-index: 7;
   pointer-events: none;
 }
 .ui-hud > * {
@@ -1320,15 +1349,25 @@ html.shell-widget .ui-anchor-note {
   border: 1px solid currentColor;
   border-radius: 5px;
   text-align: center;
-  opacity: 0.75;
+  /* the chip's own text colour, solid: dimming it with opacity dropped it below 4.5:1 on the alert and accent chips */
 }
+/* the count badge swaps the chip's two colours (text on fill, both already checked at 4.5:1 in tokens.test.ts) */
 .ui-hud-count:not(:empty) {
   font-weight: 700;
   min-width: 20px;
   padding: 1px 6px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--accent);
+  color: var(--accent-text);
   text-align: center;
+}
+.ui-hud-chip.alert .ui-hud-count:not(:empty) {
+  background: var(--alert-text);
+  color: var(--alert);
+}
+.ui-hud-chip[aria-pressed='true'] .ui-hud-count:not(:empty) {
+  background: var(--accent-text);
+  color: var(--accent);
 }
 .ui-reconnect {
   padding: 6px 12px;
@@ -1364,6 +1403,11 @@ html.shell-widget .ui-anchor-note {
 .ui-ambient .ui-toasts {
   top: 16px;
 }
+/* the HUD is centred at the bottom: the Requests panel rises above it instead of sliding under it */
+.ui-ambient .ui-requests {
+  bottom: calc(var(--hud-h, 0px) + 28px);
+  max-height: calc(100vh - var(--hud-h, 0px) - 100px);
+}
 
 @media (max-width: 760px) {
   .ui-hud {
@@ -1381,4 +1425,14 @@ html.shell-widget .ui-anchor-note {
 }
 html.shell-widget .ui-hud {
   display: none !important;
+}
+
+/* Touch screens: 44px targets for the request card's buttons (Allow, Deny, the terminal hand-off, ×, Center camera) */
+@media (pointer: coarse) {
+  .ui-req-actions .ui-btn,
+  .ui-anchor-bar .ui-btn {
+    height: auto;
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

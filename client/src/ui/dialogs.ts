@@ -1,13 +1,13 @@
 // Settings (the theme picker, P4-09, the world options and the Boss, P10-13) and the help/shortcuts dialog (P2-10).
 import { t } from '../../../shared/i18n';
-import { NAME_MAX, type BossLook, type Profile } from '../../../shared/profile';
+import { NAME_MAX, checkName, type BossLook, type Profile } from '../../../shared/profile';
 import { seedOf } from '../core/boss/boss';
 import { loadProfile, saveProfile } from '../net/profile';
 import type { WorldApi, WorldSettings } from '../render3d/world';
 import { themes, type ThemeEntry } from '../themes/registry';
 import { notificationState, type Alerts } from './alerts';
 import { HAIR_SWATCHES, OUTFIT_SWATCHES, shuffleLook, swatchIndex, type Swatch } from './boss-look';
-import { button, el, prefs } from './dom';
+import { button, el, inertOthers, prefs } from './dom';
 
 export const SETTINGS_KEY = 'world';
 
@@ -39,15 +39,26 @@ export function modal(title: string, body: HTMLElement[], onClose: () => void): 
       first.focus();
     }
   });
-  // focus goes back where it was when the dialog closes
+  // While the dialog is open the rest of the UI (the HUD, the Requests panel, the anchored card, the panels) is inert, so
+  // it can't be clicked or tabbed to behind the backdrop. Focus goes back where it was when the dialog closes, after
+  // the page is live again.
   const before = document.activeElement as HTMLElement | null;
+  let undoInert: (() => void) | null = null;
   const obs = new MutationObserver(() => {
     if (back.isConnected) return;
     obs.disconnect();
-    before?.focus?.();
+    undoInert?.();
+    // body = nothing had the focus: the office canvas is the natural place
+    const target = before && before !== document.body && before.isConnected ? before : document.getElementById('world');
+    target?.focus?.({ preventScroll: true });
   });
   // the caller appends the dialog right after this returns: watch only its parent's children
-  queueMicrotask(() => back.parentElement && obs.observe(back.parentElement, { childList: true }));
+  queueMicrotask(() => {
+    const parent = back.parentElement;
+    if (!parent) return;
+    undoInert = inertOthers(parent, back);
+    obs.observe(parent, { childList: true });
+  });
   setTimeout(() => close.focus(), 0);
   return back;
 }
@@ -217,10 +228,7 @@ function swatchSelect(label: string, list: readonly Swatch[], value: string, onC
 
 /** Is this a name the server will take (1 to NAME_MAX printable characters once trimmed)? */
 function nameProblem(raw: string): string | null {
-  const name = raw.trim();
-  // eslint-disable-next-line no-control-regex
-  if (!name || [...name].length > NAME_MAX || /[\u0000-\u001f\u007f-\u009f]/.test(name)) return t('Enter a name of 1 to {0} characters.', [NAME_MAX]);
-  return null;
+  return checkName(raw).ok ? null : t('Enter a name of 1 to {0} characters, without invisible or direction-changing characters.', [NAME_MAX]);
 }
 
 /**
@@ -235,6 +243,13 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
   const status = el('p', 'ui-boss-status', t('Loading the profile…'));
   status.setAttribute('role', 'status');
   status.setAttribute('aria-live', 'polite');
+  // errors are announced at once (role=alert); progress and success are polite
+  const failure = el('div', 'ui-boss-status err');
+  failure.setAttribute('role', 'alert');
+  failure.hidden = true;
+  const failureText = el('span');
+  const retry = button(t('Retry'), t('Load the Boss profile again'), () => load());
+  failure.append(failureText, ' ', retry);
   let profile: Profile | null = null;
   let look: BossLook | null = null;
 
@@ -274,8 +289,11 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
     for (const f of fields) f.disabled = on;
   };
   const say = (text: string, error = false) => {
-    status.textContent = text;
-    status.classList.toggle('err', error);
+    status.hidden = error;
+    status.textContent = error ? '' : text;
+    failure.hidden = !error;
+    failureText.textContent = error ? text : '';
+    retry.hidden = true;
   };
   const showNameError = (problem: string | null) => {
     nameErr.textContent = problem ?? '';
@@ -286,16 +304,29 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
     if (name.getAttribute('aria-invalid') === 'true') showNameError(nameProblem(name.value));
   });
 
-  busy(true);
-  void loadProfile().then((p) => {
-    profile = p;
-    look = { ...p.look };
-    name.value = p.name;
-    outfit.set(look.outfit);
-    hair.set(look.hairColor);
-    busy(false);
-    say('');
-  });
+  // loadProfile falls back to the cache and the defaults, so it should never reject; if it does, the form says so and
+  // offers a retry instead of staying disabled for good
+  const load = () => {
+    busy(true);
+    say(t('Loading the profile…'));
+    loadProfile().then(
+      (p) => {
+        profile = p;
+        look = { ...p.look };
+        name.value = p.name;
+        outfit.set(look.outfit);
+        hair.set(look.hairColor);
+        busy(false);
+        say('');
+      },
+      () => {
+        wrap.setAttribute('aria-busy', 'false');
+        say(t('Could not load the Boss profile. Check that the office server is running, then retry.'), true);
+        retry.hidden = false;
+      },
+    );
+  };
+  load();
 
   wrap.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -322,7 +353,7 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
       .finally(() => busy(false));
   });
 
-  wrap.append(nameRow, nameErr, outfit.row, hair.row, actions, status);
+  wrap.append(nameRow, nameErr, outfit.row, hair.row, actions, status, failure);
   return [toggle(t('Show the Boss'), showBoss, (v) => set({ showBoss: v })), wrap];
 }
 
@@ -332,7 +363,7 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
  * not touched, so the Boss comes back from the server with its name and look.
  */
 function privacySettings(hideProjectNames: boolean, set: (patch: Partial<WorldSettings>) => void): HTMLElement[] {
-  const note = el('p', 'ui-note', t('Rooms are drawn as “Room 1”, “Room 2” and so on instead of the project name, in the office, the list, the details and the notifications. Paths are left out. Task titles, commands and file names the agents work on still show.'));
+  const note = el('p', 'ui-note', t('Rooms are drawn as “Room 1”, “Room 2” and so on instead of the project name, in the office, the list, the details and the notifications. Paths are left out. The git branch is left out too. Task titles, commands and file names the agents work on still show.'));
   const reset = button(t('Reset local data'), t('Forget this browser’s saved settings and reload'), () => {
     const ok = confirm(t('Reset local data? This clears the settings this browser saved (the theme, the options, the sounds and the cached Boss profile) and reloads the page. The Boss profile saved on the office server is not touched.'));
     if (!ok) return;

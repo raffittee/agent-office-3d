@@ -53,9 +53,12 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
     closed: t('disconnected, retrying…'),
     mock: t('demo in this browser'),
   };
+  // after the first connection, "connecting…" is a reconnect: the same word as the HUD's pill
+  let everOpen = false;
   const renderConn = (s: ConnectionState) => {
+    if (s === 'open') everOpen = true;
     conn.className = `ui-conn ${s}`;
-    conn.replaceChildren(el('b'), LABELS[s]);
+    conn.replaceChildren(el('b'), s === 'connecting' && everOpen ? t('reconnecting…') : LABELS[s]);
     if (s === 'closed') {
       conn.append(' ', button(t('Retry now'), t('Reconnect now'), () => store.reconnectNow()));
     }

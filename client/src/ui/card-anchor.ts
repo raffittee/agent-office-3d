@@ -101,3 +101,21 @@ export function placeCard(
   }
   return { x, y, pinned, arrowAngle: Math.atan2(head.y - (y + card.h / 2), head.x - (x + card.w / 2)) };
 }
+
+export interface Insets {
+  top: number;
+  left: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The panels' insets plus the HUD: the HUD sits at the bottom of the view (above the activity panel, or in the middle
+ * in ambient mode), so the card keeps above it and never covers the way out of ambient mode. A hidden HUD (an empty
+ * rect, e.g. in the desktop widget) adds nothing.
+ */
+export function withHudInset(insets: Insets, hud: { top: number; bottom: number; width: number; height: number } | null, viewH: number): Insets {
+  if (!hud || hud.width <= 0 || hud.height <= 0) return insets;
+  const covered = Math.max(0, viewH - hud.top);
+  return covered > insets.bottom ? { ...insets, bottom: covered } : insets;
+}

@@ -1,6 +1,6 @@
 // The anchored request card (P10-24, design R5): which request is anchored, when it goes stale, and where it sits.
 import { describe, expect, it } from 'vitest';
-import { nextAnchor, placeCard, type AnchorState } from './card-anchor';
+import { nextAnchor, placeCard, withHudInset, type AnchorState } from './card-anchor';
 
 const pending = (entries: [string, string][]) => new Map(entries);
 
@@ -115,5 +115,23 @@ describe('placeCard', () => {
     const p = placeCard({ x: 700, y: 400, onScreen: true }, { w: 2000, h: 2000 }, view);
     expect(p.x).toBe(insets.left + 8);
     expect(p.y).toBe(insets.top + 8);
+  });
+});
+
+describe('withHudInset', () => {
+  const insets = { top: 64, left: 280, right: 0, bottom: 0 };
+  const hud = (top: number, bottom: number, width = 300) => ({ top, bottom, width, height: bottom - top });
+
+  it('raises the bottom inset to the top of the HUD, so a card placed in the free area never covers it', () => {
+    expect(withHudInset(insets, hud(640, 700), 720)).toEqual({ ...insets, bottom: 80 });
+    const free = { w: 1280, h: 720, insets: withHudInset(insets, hud(640, 700), 720) };
+    const p = placeCard({ x: 700, y: 690, onScreen: true }, { w: 360, h: 200 }, free);
+    expect(p.y + 200).toBeLessThanOrEqual(640);
+  });
+
+  it('keeps a bigger inset (an open drawer sheet) and ignores a hidden or missing HUD', () => {
+    expect(withHudInset({ ...insets, bottom: 300 }, hud(640, 700), 720).bottom).toBe(300);
+    expect(withHudInset(insets, null, 720)).toBe(insets);
+    expect(withHudInset(insets, hud(0, 0, 0), 720)).toBe(insets);
   });
 });

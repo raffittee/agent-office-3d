@@ -1,10 +1,10 @@
 // The owner's profile on the server (P10-13): ProfileStore (<dataDir>/profile.json) and GET/PUT /api/profile behind the
 // edge guard (spec R10, AC4).
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defaultProfile, type Profile } from '../../shared/profile';
 import { Office } from '../../shared/model/office';
 import { createApiHandler } from '../http/app';
@@ -12,7 +12,7 @@ import { createRequestGuard } from '../http/guard';
 import { Hub } from '../http/sse';
 import { setQuiet } from '../log';
 import { NameStore } from '../model/names';
-import { ProfileStore } from '../profile';
+import { DataFolderError, ProfileStore } from '../profile';
 import { tempDir } from './helpers';
 
 setQuiet(true);
@@ -75,6 +75,40 @@ describe('ProfileStore', () => {
     writeFileSync(join(tmp.dir, 'profile.json'), JSON.stringify({ v: 1, ownerId: 'me@example.com', name: 'Rafi', look }));
     const { profile } = new ProfileStore(tmp.dir).read();
     expect(profile.ownerId).toMatch(UUID);
+  });
+
+  it('an unwritable data folder: read degrades to the defaults with a stable in-memory owner (no throw)', () => {
+    // a plain file where the data directory should be: mkdir and the write both fail (ENOTDIR / EEXIST)
+    const blocker = join(tmp.dir, 'not-a-dir');
+    writeFileSync(blocker, 'x');
+    const store = new ProfileStore(join(blocker, 'data'));
+    const first = store.read();
+    expect(first.repaired).toBe(true);
+    expect(first.profile).toEqual(defaultProfile(first.profile.ownerId));
+    expect(first.profile.ownerId).toMatch(UUID);
+    expect(store.read().profile.ownerId).toBe(first.profile.ownerId);
+    expect(() => store.write({ ...first.profile, name: 'Rafi' })).toThrow(DataFolderError);
+  });
+
+  it('a corrupt file logs its warning once, not on every read', () => {
+    writeFileSync(join(tmp.dir, 'profile.json'), '{not json');
+    setQuiet(false);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const store = new ProfileStore(tmp.dir);
+      store.read();
+      store.read();
+      new ProfileStore(tmp.dir).read();
+      expect(warn).toHaveBeenCalledTimes(1);
+      // fixed, then broken again: the new problem is worth a line
+      store.write({ ...defaultProfile(OTHER), name: 'Rafi' });
+      writeFileSync(join(tmp.dir, 'profile.json'), '{not json again');
+      store.read();
+      expect(warn).toHaveBeenCalledTimes(2);
+    } finally {
+      warn.mockRestore();
+      setQuiet(true);
+    }
   });
 
   it('write is atomic: the file is replaced and no .tmp is left behind', () => {
@@ -184,6 +218,17 @@ describe('/api/profile', () => {
     expect(res.json).toMatchObject({ repaired: true, profile: { name: 'Boss' } });
   });
 
+  it('PUT when the data folder is not writable gets 503 with a clear message, and GET still answers', async () => {
+    // a directory where profile.json should be: it can neither be read nor replaced
+    mkdirSync(file());
+    const res0 = await request('GET', undefined, {});
+    expect(res0.status).toBe(200);
+    const { profile } = res0.json as { profile: Profile };
+    const res = await request('PUT', JSON.stringify({ ...profile, name: 'Rafi' }));
+    expect(res.status).toBe(503);
+    expect(res.json).toEqual({ error: "the data folder isn't writable" });
+  });
+
   it('a valid PUT returns 200 and updates the file', async () => {
     const { profile } = store.read();
     const next = { ...profile, name: 'Rafi', look };
@@ -221,6 +266,8 @@ describe('/api/profile', () => {
     ['a non-hex colour', JSON.stringify({ v: 1, name: 'Rafi', look: { ...look, outfit: 'blue' } })],
     ['an unknown field', JSON.stringify({ v: 1, name: 'Rafi', look, email: 'me@example.com' })],
     ['an array', '[]'],
+    ['a name with a zero-width space', JSON.stringify({ v: 1, name: 'Ra​fi', look })],
+    ['a name that is only zero-width characters', JSON.stringify({ v: 1, name: '​​', look })],
   ])('an invalid PUT (%s) gets 400 and the file is unchanged (AC4)', async (_label, body) => {
     store.read();
     const before = current();

@@ -73,10 +73,17 @@ export function createHud(store: OfficeStore, actions: Record<HudChip['id'], () 
   store.on('connection', renderConn);
   renderConn();
 
-  // sit just above the activity panel, whatever its height (collapsed, open, or hidden in the widget)
+  // sit just above the activity panel, whatever its height (collapsed, open, or hidden in the widget). The two heights
+  // are page-wide variables: the Requests panel rises above the HUD on narrow screens and in ambient mode.
+  const page = document.documentElement.style;
   if (feed && typeof ResizeObserver !== 'undefined') {
-    const sync = () => root.style.setProperty('--feed-h', `${feed.offsetHeight}px`);
+    const sync = () => page.setProperty('--feed-h', `${feed.offsetHeight}px`);
     new ResizeObserver(sync).observe(feed);
+    sync();
+  }
+  if (typeof ResizeObserver !== 'undefined') {
+    const sync = () => page.setProperty('--hud-h', `${root.offsetHeight}px`);
+    new ResizeObserver(sync).observe(root);
     sync();
   }
   return { el: root, update };

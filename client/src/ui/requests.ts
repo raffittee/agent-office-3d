@@ -7,6 +7,7 @@ import { checkAnswers } from '../../../shared/answers';
 import { t } from '../../../shared/i18n';
 import type { AgentInfo, AskQuestion, OfficeSnapshot, PermissionAnswer, PermissionDecision, PermissionRequestInfo } from '../../../shared/protocol';
 import type { OfficeStore } from '../net/store';
+import { showReconnecting } from './hud-model';
 import type { WorldApi } from '../render3d/world';
 import { nextAnchor, placeCard, type AnchorState, type CloseReason, type Pin } from './card-anchor';
 import { button, el } from './dom';
@@ -110,6 +111,9 @@ function questionForm(req: PermissionRequestInfo, onChange: (answers: Permission
   return form;
 }
 
+/** A card's "the connection is down" switch (set by the panel): its buttons are disabled and a note says it may be stale. */
+const staleSetters = new WeakMap<HTMLElement, (on: boolean) => void>();
+
 function card(item: PendingRequest, world: WorldApi): HTMLElement {
   const { agent, request: req } = item;
   const root = el('article', 'ui-req');
@@ -128,13 +132,31 @@ function card(item: PendingRequest, world: WorldApi): HTMLElement {
   status.hidden = true;
   const actions = el('div', 'ui-req-actions');
   const all: HTMLButtonElement[] = [];
+  // the buttons are disabled while a decision is being sent, while the connection is down, and (the question form's
+  // Send answer) until every question has an answer
+  let sending = false;
+  let stale = false;
+  let sendBtn: HTMLButtonElement | null = null;
+  let answers: PermissionAnswer[] | null = null;
+  const refresh = () => {
+    for (const b of all) b.disabled = sending || stale || (b === sendBtn && !answers);
+  };
+  const staleNote = el('p', 'ui-req-stale', t('Connection lost: this request may be out of date. Allow and Deny are off until Agent Office is back.'));
+  staleNote.hidden = true;
+  staleSetters.set(root, (on) => {
+    stale = on;
+    staleNote.hidden = !on;
+    refresh();
+  });
   const act = (d: PermissionDecision) => async () => {
-    for (const b of all) b.disabled = true;
+    sending = true;
+    refresh();
     const err = await send(req.id, agent.id, d);
     if (err) {
       status.textContent = err;
       status.hidden = false;
-      for (const b of all) b.disabled = false;
+      sending = false;
+      refresh();
     } else {
       status.textContent = t('Sent.');
       status.hidden = false;
@@ -147,16 +169,15 @@ function card(item: PendingRequest, world: WorldApi): HTMLElement {
   };
 
   if (req.questions?.length) {
-    let answers: PermissionAnswer[] | null = null;
-    const sendBtn = button(t('Send answer'), t('Answer the question from the office'), () => answers && void act({ behavior: 'answer', answers })(), 'ui-btn on');
-    sendBtn.disabled = true;
+    const send$ = button(t('Send answer'), t('Answer the question from the office'), () => answers && void act({ behavior: 'answer', answers })(), 'ui-btn on');
+    sendBtn = send$;
     root.append(
       questionForm(req, (a) => {
         answers = a;
-        sendBtn.disabled = !a;
+        refresh();
       }),
     );
-    add(sendBtn);
+    add(send$);
   } else {
     root.append(el('div', 'ui-req-title', req.title), el('p', 'ui-req-text', req.text));
     const details = el('details', 'ui-req-details');
@@ -180,7 +201,8 @@ function card(item: PendingRequest, world: WorldApi): HTMLElement {
   reason.maxLength = 1_000;
   add(button(t('Deny'), t('Deny, telling the agent why (optional)'), () => void act({ behavior: 'deny', ...(reason.value.trim() ? { message: reason.value.trim() } : {}) })()));
   add(button(t('Answer in the terminal'), t('Leave this request to the terminal'), () => void act({ behavior: 'terminal' })(), 'ui-btn ui-req-terminal'));
-  root.append(reason, actions, status);
+  root.append(reason, actions, status, staleNote);
+  refresh();
   return root;
 }
 
@@ -205,14 +227,20 @@ export function createRequests(store: OfficeStore, world: WorldApi): RequestsPan
   const cards = new Map<string, HTMLElement>();
   /** The card lent to the anchored card, and the line that stands in for it here. */
   let taken: { id: string; placeholder: HTMLElement } | null = null;
+  // the stream is down (the same rule as the HUD's "Reconnecting…"): what the cards show may be out of date
+  let everOpen = store.connection === 'open';
+  let stale = false;
   const render = (snap: OfficeSnapshot | null) => {
     const items = pendingRequests(snap);
     const seen = new Set<string>();
     for (const item of items) {
       seen.add(item.request.id);
       const existing = cards.get(item.request.id);
-      if (!existing) cards.set(item.request.id, card(item, world));
-      else {
+      if (!existing) {
+        const c = card(item, world);
+        staleSetters.get(c)?.(stale);
+        cards.set(item.request.id, c);
+      } else {
         const q = existing.querySelector('.ui-req-queued');
         const text = item.request.queued ? t('+{0} more', [item.request.queued]) : '';
         if (q && q.textContent !== text) q.textContent = text;
@@ -230,6 +258,11 @@ export function createRequests(store: OfficeStore, world: WorldApi): RequestsPan
     root.hidden = !items.length;
   };
   store.on('snapshot', render);
+  store.on('connection', () => {
+    if (store.connection === 'open') everOpen = true;
+    stale = showReconnecting(store.connection, everOpen);
+    for (const c of cards.values()) staleSetters.get(c)?.(stale);
+  });
   render(store.snapshot);
   return {
     el: root,
@@ -356,7 +389,7 @@ export function createAnchoredCard(
     if (why === 'resolved') showNote(t('{0}’s request was answered or withdrawn, so its card closed.', [name]));
     else if (why === 'gone') showNote(t('{0} left the office, so its request card closed.', [name]));
     // a swap focuses the new card itself; otherwise the focus goes back where it was, if the card held it
-    if (why !== 'swapped' && hadFocus) (returnFocus?.isConnected ? returnFocus : document.getElementById('world'))?.focus({ preventScroll: true });
+    if (why !== 'swapped' && hadFocus) (returnFocus?.isConnected && returnFocus !== document.body ? returnFocus : document.getElementById('world'))?.focus({ preventScroll: true });
   };
 
   const apply = (ev: Parameters<typeof nextAnchor>[1]) => {

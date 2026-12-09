@@ -182,3 +182,15 @@ the phase.
 - **Everything that needs you is in "Needs the owner" at the top of this file.** Nothing else can move without you,
   except the deferred work: P10-04 post-fx, P10-10 theme refresh, blinking and stride matching, the SVG icon set, and
   the sidebar default.
+
+### 2026-12-10 (people polish and theme refresh, in progress)
+
+- Branch `feat/p10-28-people-polish` (from `phase-10`; PR #14 stays separate). Design:
+  `docs/superpowers/specs/2026-12-10-people-and-themes-polish-design.md` (+ Engineer review R1–R11); plan:
+  `docs/superpowers/plans/2026-12-10-people-and-themes-polish.md`.
+- Two tracks were started in parallel: **people** (Tasks 1→3: stride P10-29, beard + `_BLINK` rebuild P10-30, blinking
+  P10-28) in the main checkout, and **themes** (Task 4, P10-10) in a worktree on branch `feat/p10-10-theme-refresh`.
+- **If you are resuming:** check `git log` on both branches and `git worktree list`; resume any unfinished agent with
+  SendMessage (or start the remaining task from the plan); merge `feat/p10-10-theme-refresh` into
+  `feat/p10-28-people-polish` when both are done; run `/team-verify` (lean: QA + UI/UX); then open a PR into
+  `phase-10` (stacked on PR #14). Don't merge anything to `main`.

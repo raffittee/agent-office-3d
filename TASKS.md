@@ -756,8 +756,14 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   - [x] retuned layers (seated typing, raised hand, per-model arm tuning)
   - [ ] blinking (the faces are baked colour regions; needs eyelids or a morph, not done)
   - [ ] stride matching (walk speed against the clip's stride, not done)
-- [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`. (in progress: feat/p10-28-people-polish; the
-  four packs other than modern: cabin, industrial, startup, traditional)
+- [x] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`. Done on `feat/p10-10-theme-refresh` (the
+  four packs other than modern; owner review round 1 of 2 pending). Golden floors per theme (`GOLDEN_BY_THEME`,
+  `scripts/shot.mjs`, shots forced to `season=none`); baseline in `docs/progress/theme-baseline.md`; shots
+  `docs/progress/shots/p10-10-*`; notes in `docs/art-direction.md` and `docs/themes.md`.
+  - [x] cabin: honey wood instead of saturated orange-brown, lighter trim, rugs and chairs; golden 151/154/100/61 → 163/162/109/69
+  - [x] industrial: the darkest pack lifted (near-black concrete, trim and metal to warm stone and greys, brick softened); 85/84/66/46 → 148/148/103/69
+  - [x] startup: white walls to warm cream, accent from pink to violet (clear of the "needs you" magenta); 177/177/121/77 → 174/175/122/79
+  - [x] traditional: grey-purple carpet and navy cubicles and chairs lightened, warm-white tubes at night; 145/146/101/65 → 161/163/114/75
 - [x] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip. — done: the tokens
   and dark mode (P10-02), the HUD (`ui/hud.ts`, `hud-model.ts`: Walk `G`, Next needs you `J` with a count in the
   reserved alert hue only when somebody waits, Ambient `H`; 44 px chips, `aria-pressed`, sits above the activity

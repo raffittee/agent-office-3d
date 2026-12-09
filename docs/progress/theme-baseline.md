@@ -12,6 +12,18 @@ skipped). `modern` is the reference and keeps its floors (140 / 140 / 90 / 55).
 | startup | 173 | 173 | 121 | 77 |
 | traditional | 145 | 144 | 100 | 65 |
 
+The table above was shot on 10 December, so the **holiday overlay was on** (rugs, wall tint, trees). It moves the means
+only slightly, but the calendar must not decide a CI result, so the golden shots now force `season=none`. The same
+original packs re-measured with `season=none` (the numbers the refresh is judged against):
+
+| Theme | 08:00 | 13:30 | 18:30 | 22:30 |
+| --- | --- | --- | --- | --- |
+| modern | 164 | 163 | 114 | 75 |
+| cabin | 151 | 154 | 100 | 61 |
+| industrial | 85 | 84 | 66 | 46 |
+| startup | 177 | 177 | 121 | 77 |
+| traditional | 145 | 146 | 101 | 65 |
+
 ## What clashed with the clay-day / lamplight rules and the people
 
 - **cabin.** The wood presets render far more saturated than their hex values (plank floors and wall panels read as

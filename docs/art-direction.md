@@ -119,8 +119,44 @@ starting point, `#e8467c`, was only ΔE 7.2 from the startup theme's hot pink (`
   (P10-08 adds tintable hair).
 - The Boss wears no provider badge.
 
+## Themes in v0.2 (P10-10, round 1 of 2)
+
+The four packs besides `modern` were retuned to the same two moods: clay by day (matte, warm, soft contrast, nothing
+near pure white or black) and lamplight by night (warm pools from each pack's own lamps, bulbs or lanterns over a quiet
+dark). Each pack kept its character. Shots (the pack's own look, holiday overlay off, 13:30 and 22:30):
+[cabin](progress/shots/p10-10-cabin-day.png) / [night](progress/shots/p10-10-cabin-night.png) ·
+[industrial](progress/shots/p10-10-industrial-day.png) / [night](progress/shots/p10-10-industrial-night.png) ·
+[startup](progress/shots/p10-10-startup-day.png) / [night](progress/shots/p10-10-startup-night.png) ·
+[traditional](progress/shots/p10-10-traditional-day.png) / [night](progress/shots/p10-10-traditional-night.png).
+The before numbers are in [theme-baseline.md](progress/theme-baseline.md).
+
+| Pack | Idiom kept | What changed |
+| --- | --- | --- |
+| Cozy Cabin | wood, beams, lanterns, cacti | honey wood instead of saturated orange-brown; lighter trim and beams; neutral warm light; lighter rugs and chairs |
+| Industrial Loft | brick, concrete, steel, Edison bulbs | the darkest pack by far: near-black concrete, trim and metal lifted to warm stone and mid greys, brick desaturated, beams and pipes taupe; the Edison pools carry the evening |
+| Startup | open plan, neon, bright colours | pure white walls to warm cream, pale wood, lower and warmer sun; **the accent leaves pink for violet** (and coral, blue) so the only pink is "needs you" |
+| Traditional Office | carpet, cubicles, plaster, tube lights | grey-purple carpet and navy cubicles and chairs lightened (dark shirts on a dark floor vanished); light warm wainscot; the tube fittings give warm-white light at night |
+
+Rules the refresh settled (also in [themes.md](themes.md)):
+
+- Kit and patterned-floor colours render about two stops darker than their hex. A mid-grey `#8a8f96` locker looks
+  black, so every pack uses lighter values than its look suggests.
+- Room-variant chairs and rugs stay lighter than the floor's darkest tone, so a seated person's shirt and skin are never
+  lost against the floor, the rug or the chair (Review Focus 5 of the people-and-themes plan).
+- Judge a pack with `?season=none`: the Halloween and holiday overlays tint walls and rugs and hide the pack. The golden
+  shots force it, so the floors don't depend on the date.
+- Floors per theme live in `GOLDEN_BY_THEME` (`scripts/shot.mjs`): about 12% below each pack's mean, never below 40.
+
+Questions for the owner (round 1 of 2):
+
+1. Cabin, industrial and traditional: warm and soft enough, or still too orange (the brick and wood presets render
+   saturated whatever the hex)?
+2. Startup: is violet neon, with coral and blue accents, right for "startup", or do you want the pink back (and accept a
+   weaker "needs you")?
+3. Traditional at night: do warm-white tube lights still read as an office, or do you want the cold fluorescent back?
+
 ## Next round
 
-- P10-05 and P10-10: move the 3D materials towards clay (matte, rounded, cream and sage walls) and refresh the theme
-  packs. `theme:check` keeps them off the alert hue.
+- P10-05: moved the default 3D materials towards clay. P10-10 (above) refreshed the four other packs; its round 2
+  follows the owner's round-1 answers. `theme:check` keeps every accent off the alert hue.
 - P10-11: a UI polish pass on these tokens (labels, the Boss chip, consistent panels).

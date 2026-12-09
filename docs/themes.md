@@ -177,6 +177,24 @@ npm run theme:check
 This validates every pack against the schema, checks that the id matches the folder, that referenced files exist
 inside the pack, and that the pack is within 15 MB. CI runs the same check.
 
+### Look at it, in four lights
+
+A pack is judged by eye, not by its hex values. Colours on the kit and on patterned floors come out about two stops
+darker than the number you typed (a `#8a8f96` locker is nearly black), and the sun and fill add their own tint, so
+pick lighter, less saturated values than you think you need and check the picture.
+
+- Open `/?theme=<id>&season=none&hour=13:30` (and `08:00`, `18:30`, `22:30`). `season=none` switches the Halloween and
+  holiday overlays off, which otherwise tint walls and rugs and hide what your pack does.
+- By day the goal is clay: matte, warm, soft contrast. At night the goal is lamplight: warm pools around the lamps and
+  bulbs over a quiet dark. Keep walls and floors off pure white and near-black.
+- People must stay legible: a seated person's shirt and skin must not vanish into the floor, the rug or the chair. Check
+  a desk close up, and keep room-variant chairs and rugs lighter than the floor's darkest tone.
+- No accent (`palette.accent` or any `roomVariants[].accent`) may be close to the reserved "needs you" magenta
+  (`#cf2f8b`); `npm run theme:check` rejects one with ΔE under 12. Prefer hues well away from pink, so a waiting agent
+  is the only pink in the office.
+- `npm run shot -- --golden` shoots every pack at the four hours and fails if the building's mean brightness drops below
+  that pack's floor (`GOLDEN_BY_THEME` in `scripts/shot.mjs`). Add a row for a new built-in pack.
+
 ## 6. Thumbnail (optional)
 
 The theme picker shows `thumbnail` (a `.png` or `.webp` in the pack). Without one, it draws a swatch from your

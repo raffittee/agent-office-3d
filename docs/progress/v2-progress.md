@@ -46,6 +46,15 @@ the phase.
   and dark, and Settings → Boss; the questions are in [docs/art-direction.md](../art-direction.md). The "needs you"
   colour is now magenta-pink `#cf2f8b`, no longer orange.
 
+- [ ] **Theme refresh, round 1 of 2 (P10-10, branch `feat/p10-10-theme-refresh`).** Judge cabin, industrial, startup and
+  traditional by day and night: [cabin](shots/p10-10-cabin-day.png) / [night](shots/p10-10-cabin-night.png) ·
+  [industrial](shots/p10-10-industrial-day.png) / [night](shots/p10-10-industrial-night.png) ·
+  [startup](shots/p10-10-startup-day.png) / [night](shots/p10-10-startup-night.png) ·
+  [traditional](shots/p10-10-traditional-day.png) / [night](shots/p10-10-traditional-night.png) (`?theme=<id>&season=none`;
+  all of them with software WebGL). Questions: still too orange (brick and wood render saturated)? Startup's accent moved
+  from pink to violet so only "needs you" is pink: keep? Traditional's tube lights are warm white at night: keep? See
+  [art-direction.md](../art-direction.md) "Themes in v0.2".
+
 ## Log
 
 ### 2026-12-09 04:40

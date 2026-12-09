@@ -8,7 +8,8 @@
 // --golden (P10-19, per theme since P10-10) shoots every theme pack at 08:00, 13:30, 18:30 and 22:30 with the panels
 // hidden (golden-<theme>-<hhmm>.png) and checks the mean brightness of the building against that theme's floors
 // (GOLDEN_BY_THEME): day is bright, and night, dusk and morning stay readable. `--theme <id>` shoots one pack only, and
-// `--floors off` reports the means without failing (to measure a baseline).
+// `--floors off` reports the means without failing (to measure a baseline). The golden shots force `season=none`, so
+// the floors don't move with the Halloween and holiday overlays (the calendar must not decide whether CI passes).
 
 // --themes also switches live to every theme pack and saves theme-<id>.png (P4-02: no page errors, state kept).
 // --thumbs writes each theme's picker thumbnail to themes/<id>/thumb.png (run after changing a built-in theme).
@@ -46,10 +47,12 @@ const HOURS = ['08:00', '13:30', '18:30', '22:30'];
  */
 const GOLDEN_BY_THEME = {
   modern: { '08:00': 140, '13:30': 140, '18:30': 90, '22:30': 55 },
-  cabin: { '08:00': 40, '13:30': 40, '18:30': 40, '22:30': 40 },
-  industrial: { '08:00': 40, '13:30': 40, '18:30': 40, '22:30': 40 },
-  startup: { '08:00': 40, '13:30': 40, '18:30': 40, '22:30': 40 },
-  traditional: { '08:00': 40, '13:30': 40, '18:30': 40, '22:30': 40 },
+  // measured after the refresh (season=none): cabin 163/162/109/69, industrial 148/148/103/69,
+  // startup 174/175/122/79, traditional 161/163/114/75
+  cabin: { '08:00': 143, '13:30': 142, '18:30': 95, '22:30': 60 },
+  industrial: { '08:00': 130, '13:30': 130, '18:30': 90, '22:30': 60 },
+  startup: { '08:00': 153, '13:30': 154, '18:30': 107, '22:30': 69 },
+  traditional: { '08:00': 141, '13:30': 143, '18:30': 100, '22:30': 66 },
 };
 const onlyTheme = arg('theme', '');
 const goldenThemes = onlyTheme ? [onlyTheme] : Object.keys(GOLDEN_BY_THEME);
@@ -155,7 +158,7 @@ async function main() {
         for (const h of HOURS) {
           const gp = await browser.newPage({ viewport: { width: 1600, height: 900 } });
           gp.on('pageerror', (e) => errors.push(`golden ${id} ${h} pageerror: ${e.message}`));
-          await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}&theme=${encodeURIComponent(id)}${extra}`);
+          await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}&theme=${encodeURIComponent(id)}&season=none${extra}`);
           await gp.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
           await gp.evaluate(() => {
             document.getElementById('ui').style.visibility = 'hidden';

@@ -14,3 +14,4 @@ never renumber. Supersede an ADR with a new one instead of rewriting it.
 | [0007](0007-desktop-app.md) | The desktop app is an Electron shell in its own package | accepted |
 | [0008](0008-human-characters.md) | Human characters from the Quaternius packs | accepted |
 | [0009](0009-rendering-tiers-and-light.md) | Rendering tiers, tone mapping and day/night light | accepted |
+| [0012](0012-visitors-non-goals.md) | Visitors: the seams v0.2 builds and the non-goals | accepted |

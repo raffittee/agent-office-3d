@@ -5,6 +5,7 @@ import type { OfficeSnapshot, ProviderId } from '../../../shared/protocol';
 import { providerShape, shapeGlyph } from '../a11y';
 import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
+import { displayRoomName, displayRoomPath } from '../core/display-names';
 import { button, el } from './dom';
 import { providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
 
@@ -161,7 +162,8 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
     }
     renderChips(snap);
     const shown = new Set(snap.agents.map((a) => a.provider).filter((p) => !hidden.has(p)));
-    const tree = sidebarTree(snap, { query: search.value, providers: hidden.size ? shown : new Set() });
+    const hide = world.getOptions().hideProjectNames;
+    const tree = sidebarTree(snap, { query: search.value, providers: hidden.size ? shown : new Set(), hideProjectNames: hide });
     const sel = world.getSelection();
     const usedRows = new Set<string>();
     const usedBoxes = new Set<string>();
@@ -173,9 +175,9 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
     for (const r of tree) {
       const box = boxFor(r.room.id);
       usedBoxes.add(r.room.id);
-      box.title.textContent = r.room.name;
-      box.sub.textContent = r.waiting ? t('{0} need you', [r.waiting]) : r.room.path;
-      box.el.title = r.room.path;
+      box.title.textContent = displayRoomName(r.room, hide);
+      box.sub.textContent = r.waiting ? t('{0} need you', [r.waiting]) : displayRoomPath(r.room.path, hide);
+      box.el.title = displayRoomPath(r.room.path, hide);
       const kids: HTMLElement[] = [box.el.firstElementChild as HTMLElement];
       for (const { agent: a, depth } of r.agents) {
         const row = rowFor(a.id);
@@ -221,6 +223,9 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   };
   store.on('snapshot', schedule);
   world.onSelect(render);
+  world.onOptions((o) => {
+    if (o.hideProjectNames !== undefined) render();
+  });
   search.addEventListener('input', render);
   search.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {

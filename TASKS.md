@@ -821,8 +821,14 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   panel), `world.onRequestPick` and `world.projectHead` in `render3d/world.ts`, Esc closes the card first. Picking stays
   on today's screen-space pick (`render3d/pick.ts`); the ray → tile `core/input/interactables.ts` is not built, as the
   wave-3 plan doesn't need it. Checked in Playwright on the demo with interactive mode (`docs/progress/shots/p10-24-card.png`).
-- [ ] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
+- [x] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
   seams), Settings → Privacy → Reset local data, "Hide project names".
+  Done (wave 5, Task 14): `shared/classification.ts` (a `satisfies Record<keyof X, FieldClass>` table per interface and
+  `unclassifiedKeys`, a recursive walk; tests over the demo office and a snapshot with every optional field),
+  [ADR 0012](docs/adr/0012-visitors-non-goals.md), `core/display-names.ts` (`displayRoomName`, `displayRoomPath`,
+  `displayRoomText`; routed through the room label, the plaques, the sidebar and its search, the drawer, the feed and
+  the notices), `hideProjectNames` in `core/options.ts`, `world.onOptions`, and Settings → Privacy (the toggle and Reset
+  local data, `clearAppStorage` in `ui/dom.ts`). Checked in Playwright on the demo (`docs/progress/shots/p10-25-privacy.png`).
 - [x] **P10-26 Input router and `PlayerCommand`** (M) — one router replaces the global keydown switch and the
   re-dispatch to the camera; Esc closes one layer per press; `PlayerCommand` + pure `dispatch` (design R4). Done (the
   router; `PlayerCommand` moved to P10-27, outside wave 2's Task 6): `ui/input-router.ts` (pure `routeKey`,

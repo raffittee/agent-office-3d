@@ -69,6 +69,8 @@ export interface WorldApi {
   cameraKey(key: string): boolean;
   getOptions(): WorldSettings;
   setOptions(o: Partial<WorldSettings>): void;
+  /** The options changed through setOptions (P10-25: the panels redraw the room names when "Hide project names" flips). */
+  onOptions(cb: (patch: Partial<WorldSettings>) => void): () => void;
   /** Viewport position just above an agent's head, or null when it isn't on screen. */
   screenPositionOf(agentId: string): { x: number; y: number } | null;
   /**
@@ -259,6 +261,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   };
   let presence: () => boolean = () => !document.hidden;
   const bossCbs = new Set<(e: 'timeout') => void>();
+  const optionsCbs = new Set<(patch: Partial<WorldSettings>) => void>();
   /** Walk mode (P10-17): the player steers the Boss, so a click on the floor is a destination, not a deselect. */
   const walking = () => sim.boss?.control === 'player';
   let hoverId: string | null = null;
@@ -442,7 +445,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     }
     updateDaylight(t);
     const tSync = performance.now();
-    building.sync(sim, rig2d.yaw, options.cutaway, now);
+    building.sync(sim, rig2d.yaw, options.cutaway, now, options.hideProjectNames);
     models.sync(sim, now);
     screens.sync(sim, now);
     lamps.sync(sim, theme.look, now);
@@ -550,6 +553,11 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       } else if (o.season !== undefined && season() !== shownSeason) applyTheme(themeFor(theme.look.id));
       if (o.followSelected === false) rig2d.follow = null;
       if (o.followSelected && selection?.type === 'agent') followAgent(selection.id);
+      optionsCbs.forEach((cb) => cb(o));
+    },
+    onOptions(cb) {
+      optionsCbs.add(cb);
+      return () => void optionsCbs.delete(cb);
     },
     screenPositionOf(agentId) {
       const c = sim.chars.get(agentId);

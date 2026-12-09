@@ -1,6 +1,7 @@
 // Pure helpers for the panels: counters, the sidebar's rooms → agents tree with search and provider filter, time
 // formatting and status labels. Tested without a DOM.
 import { t } from '../../../shared/i18n';
+import { displayRoomName, displayRoomPath } from '../core/display-names';
 import type { AgentInfo, AgentStatus, OfficeSnapshot, ProviderId, ProviderMeta, RoomInfo } from '../../../shared/protocol';
 import { ALERT_HUE } from './tokens';
 
@@ -45,6 +46,8 @@ export interface SidebarFilter {
   query: string;
   /** Providers to show; empty = all. */
   providers: ReadonlySet<ProviderId>;
+  /** "Hide project names": a room is found by the name drawn for it ("Room 2"), never by its real name or path. */
+  hideProjectNames?: boolean;
 }
 
 export interface TreeAgent {
@@ -82,7 +85,7 @@ export function sidebarTree(snap: OfficeSnapshot, f: SidebarFilter): TreeRoom[] 
   const byName = (x: AgentInfo, y: AgentInfo) => x.name.localeCompare(y.name);
   const out: TreeRoom[] = [];
   for (const room of [...snap.rooms].sort((a, b) => a.slot - b.slot)) {
-    const roomHit = !q || matches(room.name, q) || matches(room.path, q);
+    const roomHit = !q || matches(displayRoomName(room, !!f.hideProjectNames), q) || matches(displayRoomPath(room.path, !!f.hideProjectNames), q);
     const agentHit = (a: AgentInfo) => !q || roomHit || matches(a.name, q) || matches(a.title, q) || matches(a.role, q) || matches(a.activity?.text, q);
     const agents: TreeAgent[] = [];
     const walk = (a: AgentInfo, depth: number) => {

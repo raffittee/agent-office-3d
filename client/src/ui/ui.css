@@ -582,6 +582,12 @@
 .ui-boss-status.err {
   color: var(--danger);
 }
+.ui-note {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
 @media (pointer: coarse) {
   .ui-boss-actions .ui-btn,
   .ui-boss .ui-input,

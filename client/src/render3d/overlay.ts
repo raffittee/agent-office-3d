@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { providerShape } from '../a11y';
 import { BOSS_ID } from '../core/boss/ids';
+import { displayRoomName } from '../core/display-names';
 import type { Character } from '../core/sim/character';
 import type { RoomState } from '../core/sim/room-state';
 import type { WorldOptions } from '../core/options';
@@ -113,7 +114,7 @@ export class Overlay {
       placed.push({ id: c.id, rect: { x: pt.x - w / 2, y: pt.y - h, w, h }, priority: label.priority, label, x: pt.x, y: pt.y });
     }
     // room name tags compete too: above plain names, below bubbles and alerts
-    const roomTags = this.placeRooms(rooms, rig, zoomPx, now);
+    const roomTags = this.placeRooms(rooms, rig, zoomPx, now, opts.hideProjectNames);
     const keep = declutter([...placed, ...roomTags]);
     for (const r of roomTags) {
       const el = this.rooms.get(r.roomId)!;
@@ -160,7 +161,7 @@ export class Overlay {
   }
 
   /** Room name tags to place (created on demand); tags of rooms that are gone are removed. */
-  private placeRooms(rooms: Iterable<RoomState>, rig: CameraRig, zoomPx: number, now: number): { id: string; roomId: string; rect: { x: number; y: number; w: number; h: number }; priority: number; x: number; y: number }[] {
+  private placeRooms(rooms: Iterable<RoomState>, rig: CameraRig, zoomPx: number, now: number, hide: boolean): { id: string; roomId: string; rect: { x: number; y: number; w: number; h: number }; priority: number; x: number; y: number }[] {
     const seen = new Set<string>();
     const out: { id: string; roomId: string; rect: { x: number; y: number; w: number; h: number }; priority: number; x: number; y: number }[] = [];
     for (const r of rooms) {
@@ -175,7 +176,8 @@ export class Overlay {
       }
       // a party or an alarm shows its banner next to the name (P6-04)
       const fx = r.fx && now < r.fx.end ? r.fx : null;
-      const label = fx ? `${r.info.name} · ${fx.text}` : r.info.name;
+      const name = displayRoomName(r.info, hide);
+      const label = fx ? `${name} · ${fx.text}` : name;
       if (el.textContent !== label) el.textContent = label;
       const cls = fx ? `ao-room ${fx.kind}` : 'ao-room';
       if (el.className !== cls) el.className = cls;

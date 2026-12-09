@@ -1,6 +1,7 @@
 // Top bar counters, activity feed, toasts and the hover tooltip (P2-09/P2-10).
 import { t } from '../../../shared/i18n';
 import type { AgentStatus, NoticeLevel } from '../../../shared/protocol';
+import { displayRoomName, displayRoomText } from '../core/display-names';
 import type { ConnectionState, OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { button, el } from './dom';
@@ -89,12 +90,16 @@ export function createFeed(store: OfficeStore, world: WorldApi): HTMLElement {
   });
   const render = () => {
     const now = Date.now();
+    const hide = world.getOptions().hideProjectNames;
     const items = store.feed.slice(-40).reverse();
     body.replaceChildren(
       ...(items.length
         ? items.map((f) => {
             const row = el('div', 'ui-feed-item');
-            row.title = `${f.agentName} · ${f.roomName}\n${f.activity.detail ?? f.activity.text}`;
+            // the feed item carries the room's name only; its room (by id) gives the slot for the placeholder
+            const room = store.room(f.roomId);
+            const where = hide ? (room ? displayRoomName(room, true) : '') : f.roomName;
+            row.title = `${f.agentName} · ${where}\n${displayRoomText(f.activity.detail ?? f.activity.text, room, hide)}`;
             row.tabIndex = 0;
             row.setAttribute('role', 'button');
             row.append(el('span', '', f.activity.icon), el('span', '', `${f.agentName}: ${f.activity.text}`), el('time', '', ago(now - f.activity.at)));
@@ -112,6 +117,9 @@ export function createFeed(store: OfficeStore, world: WorldApi): HTMLElement {
     );
   };
   store.on('feed', render);
+  world.onOptions((o) => {
+    if (o.hideProjectNames !== undefined) render();
+  });
   setInterval(render, 15_000);
   render();
   return root;
@@ -134,7 +142,7 @@ export function createToasts(store: OfficeStore, world: WorldApi): HTMLElement {
   root.setAttribute('role', 'status');
   root.setAttribute('aria-live', 'polite');
   store.on('notice', (n) => {
-    const toast = el('div', 'ui-toast', n.text);
+    const toast = el('div', 'ui-toast', displayRoomText(n.text, n.roomId ? store.room(n.roomId) : undefined, world.getOptions().hideProjectNames));
     toast.style.setProperty('--c', LEVEL_COLORS[n.level]);
     // "needs you" is announced at once; the rest waits its turn (the container is a polite live region)
     if (n.level === 'alert') toast.setAttribute('role', 'alert');

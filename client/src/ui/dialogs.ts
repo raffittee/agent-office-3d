@@ -326,6 +326,23 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
   return [toggle(t('Show the Boss'), showBoss, (v) => set({ showBoss: v })), wrap];
 }
 
+/**
+ * Settings → Privacy (P10-25): hide project names, and reset what this browser keeps. Resetting clears this app's
+ * localStorage (the settings, the alert preferences, the cached Boss profile) and reloads; the server's profile.json is
+ * not touched, so the Boss comes back from the server with its name and look.
+ */
+function privacySettings(hideProjectNames: boolean, set: (patch: Partial<WorldSettings>) => void): HTMLElement[] {
+  const note = el('p', 'ui-note', t('Rooms are drawn as “Room 1”, “Room 2” and so on instead of the project name, in the office, the list, the details and the notifications. Paths are left out. Task titles, commands and file names the agents work on still show.'));
+  const reset = button(t('Reset local data'), t('Forget this browser’s saved settings and reload'), () => {
+    const ok = confirm(t('Reset local data? This clears the settings this browser saved (the theme, the options, the sounds and the cached Boss profile) and reloads the page. The Boss profile saved on the office server is not touched.'));
+    if (!ok) return;
+    prefs.clearAll();
+    location.reload();
+  });
+  const resetNote = el('p', 'ui-note', t('Clears only what this browser saved. The profile kept by the office server (the Boss’s name and look) stays.'));
+  return [toggle(t('Hide project names'), hideProjectNames, (v) => set({ hideProjectNames: v })), note, reset, resetNote];
+}
+
 /** The night brightness option closest to a stored value. */
 function nightKey(v: number): '0.4' | '0.6' | '0.85' | '1' {
   const opts = [0.4, 0.6, 0.85, 1] as const;
@@ -403,6 +420,8 @@ export function openSettings(root: HTMLElement, world: WorldApi, alerts?: Alerts
       el('h3', 'ui-section', t('Boss')),
       ...bossSettings(world, o.showBoss, set),
       ...(alerts ? [el('h3', 'ui-section', t('Sounds and notifications')), ...alertSettings(alerts)] : []),
+      el('h3', 'ui-section', t('Privacy')),
+      ...privacySettings(o.hideProjectNames, set),
     ],
     close,
   );

@@ -2,6 +2,7 @@
 // provider; or the selected room's agents.
 import { t } from '../../../shared/i18n';
 import type { Activity, AgentInfo, OfficeSnapshot } from '../../../shared/protocol';
+import { displayRoomName, displayRoomPath, displayRoomText } from '../core/display-names';
 import type { OfficeStore } from '../net/store';
 import type { Selection, WorldApi } from '../render3d/world';
 import { createCompose } from './compose';
@@ -55,9 +56,12 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
       parts.push(button(t('💬 Conversation'), t('Read this agent’s conversation (read-only)'), () => dialog(() => openConversation(host, `${a.name} · ${meta.label}`, `/api/conversation/${encodeURIComponent(a.id)}`, true)), 'ui-btn ui-conv-btn'));
     }
     const room = store.room(a.roomId);
+    const hide = world.getOptions().hideProjectNames;
+    // tooltips carry full commands and file paths: the project's path and name in them are hidden too
+    const shown = (text: string) => displayRoomText(text, room, hide);
     if (room) {
       const r = el('div', 'meta');
-      const link = el('a', '', `📁 ${room.name}`);
+      const link = el('a', '', `📁 ${displayRoomName(room, hide)}`);
       link.href = '#';
       link.addEventListener('click', (e) => {
         e.preventDefault();
@@ -71,7 +75,7 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     parts.push(section(t('Now')));
     const now$ = el('div', `now${a.status === 'waiting' ? ' alert' : ''}`);
     now$.textContent = a.status === 'waiting' ? `✋ ${a.waitingFor ?? t('needs you')}` : a.activity ? `${a.activity.icon} ${a.activity.text}` : statusLabel(a.status);
-    if (a.activity?.detail && a.status !== 'waiting') now$.title = a.activity.detail;
+    if (a.activity?.detail && a.status !== 'waiting') now$.title = shown(a.activity.detail);
     parts.push(now$);
     if (a.jobs?.length) {
       const ul = el('ul');
@@ -122,7 +126,7 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     const items = history?.id === a.id ? history.items : a.recent;
     for (const act of [...items].reverse().slice(0, 60)) {
       const li = el('li', act.error ? 'err' : '');
-      li.title = act.detail ?? '';
+      li.title = shown(act.detail ?? '');
       li.append(el('span', '', act.icon), el('span', '', act.text), el('time', '', ago(now - act.at)));
       ul.append(li);
     }
@@ -149,7 +153,10 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     const room = store.room(id);
     if (!room) return null;
     const agents = snap.agents.filter((a) => a.roomId === id && a.status !== 'offline');
-    const parts: HTMLElement[] = [el('h2', '', room.name), el('div', 'meta', room.path), section(t('Agents'))];
+    const hide = world.getOptions().hideProjectNames;
+    const parts: HTMLElement[] = [el('h2', '', displayRoomName(room, hide)), section(t('Agents'))];
+    // the path line is left out while project names are hidden
+    if (!hide) parts.splice(1, 0, el('div', 'meta', displayRoomPath(room.path, hide)));
     const ul = el('ul');
     for (const a of agents) ul.append(agentRow(a, () => world.select({ type: 'agent', id: a.id }, { focus: true })));
     if (!agents.length) ul.append(el('li', '', t('Nobody here right now.')));
@@ -183,6 +190,9 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
   store.on('snapshot', () => {
     receivedAt = Date.now();
     if (!root.hidden) schedule();
+  });
+  world.onOptions((o) => {
+    if (o.hideProjectNames !== undefined) render();
   });
   world.onSelect(() => {
     history = null;

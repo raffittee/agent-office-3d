@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BUILDING_H, COL_W } from '../core/constants';
+import { displayRoomName } from '../core/display-names';
 import { RECEPTION_ID } from '../core/layout/core';
 import { mulberry32 } from '../../../shared/hash';
 import type { AreaLayout, WallSegment } from '../core/layout/types';
@@ -518,7 +519,7 @@ export class BuildingView {
   }
 
   /** Brings meshes in line with the sim; call every frame (cheap when nothing changed). */
-  sync(sim: Sim, yawDeg: number, cutaway: Cutaway, now: number): void {
+  sync(sim: Sim, yawDeg: number, cutaway: Cutaway, now: number, hideNames = false): void {
     const b = sim.building;
     const quad = cutKey(yawDeg);
     const ctx: BuildCtx = { cols: b.cols, far: farSides(yawDeg), cutaway, look: this.look, modelled: this.modelled, env: this.env, shadows: this.shadows };
@@ -561,7 +562,7 @@ export class BuildingView {
       }
       // the area's name on its plaques (a room's own name; the core areas' fixed names)
       if (cur.view.signs.length) {
-        const label = signLabel(layout.id, room?.info.name);
+        const label = signLabel(layout.id, room ? displayRoomName(room.info, hideNames) : undefined);
         if (label) for (const s of cur.view.signs) this.signs.add(s.spec, label, s.style, g.scale.y, cur.view.solid.color);
       }
     }

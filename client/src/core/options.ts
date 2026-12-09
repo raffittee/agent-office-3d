@@ -12,6 +12,11 @@ export interface WorldOptions {
   followSelected: boolean;
   /** The Boss (P10-23): the owner, sitting at the boss desk in the reception. Never counted as an agent. */
   showBoss: boolean;
+  /**
+   * Hide project names (P10-25): room names and paths are drawn as "Room N" on the plaques, labels, list and drawer.
+   * Display only: the sim, the ids and the keys don't change (core/display-names.ts).
+   */
+  hideProjectNames: boolean;
 }
 
 export const DEFAULT_WORLD_OPTIONS: WorldOptions = {
@@ -20,6 +25,7 @@ export const DEFAULT_WORLD_OPTIONS: WorldOptions = {
   liveliness: 'normal',
   followSelected: false,
   showBoss: true,
+  hideProjectNames: false,
 };
 
 /** Who works in the office (P10-07): human characters, the robot, or the simple capsule people. */

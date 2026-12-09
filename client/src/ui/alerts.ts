@@ -6,6 +6,7 @@ import { t } from '../../../shared/i18n';
 import type { Notice, OfficeSnapshot } from '../../../shared/protocol';
 import { SoundBoard } from '../audio/board';
 import { DEFAULT_SOUND_SETTINGS, sanitizeSoundSettings, type SoundKind, type SoundSettings } from '../audio/scheduler';
+import { displayRoomText } from '../core/display-names';
 import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { prefs } from './dom';
@@ -54,7 +55,7 @@ export class Alerts {
   private previewAt = 0;
 
   constructor(
-    store: OfficeStore,
+    private readonly store: OfficeStore,
     private readonly world: WorldApi,
   ) {
     this.prefs = sanitizeAlertPrefs(prefs.get(ALERTS_KEY, DEFAULT_ALERT_PREFS));
@@ -110,7 +111,7 @@ export class Alerts {
     if (kind) this.board.play(kind);
     if (n.level !== 'alert' || !this.prefs.browserNotifications || !document.hidden || notificationState() !== 'granted') return;
     try {
-      const notification = new Notification(t('Agent Office — an agent needs you'), { body: n.text, tag: n.agentId ?? n.id });
+      const notification = new Notification(t('Agent Office — an agent needs you'), { body: displayRoomText(n.text, n.roomId ? this.store.room(n.roomId) : undefined, this.world.getOptions().hideProjectNames), tag: n.agentId ?? n.id });
       notification.onclick = () => {
         window.focus();
         if (n.agentId) this.world.select({ type: 'agent', id: n.agentId }, { focus: true });

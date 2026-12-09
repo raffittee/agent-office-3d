@@ -1,0 +1,38 @@
+{
+  "file": "human-f.glb",
+  "asset": "ubc-female",
+  "height": 1.775,
+  "scale": 0.9859,
+  "seat": {
+    "back": 0,
+    "up": 0
+  },
+  "clips": {
+    "idle": "Idle_Loop",
+    "walk": "Walk_Loop",
+    "run": "Jog_Fwd_Loop",
+    "sit": "Sitting_Idle_Loop",
+    "yes": "Idle_Talking_Loop",
+    "dance": "Dance_Loop"
+  },
+  "bones": {
+    "hips": "pelvis",
+    "spine": "spine_01",
+    "chest": "spine_03",
+    "neck": "neck_01",
+    "head": "Head",
+    "upperArmL": "upperarm_l",
+    "lowerArmL": "lowerarm_l",
+    "handL": "hand_l",
+    "upperArmR": "upperarm_r",
+    "lowerArmR": "lowerarm_r",
+    "handR": "hand_r",
+    "upperLegL": "thigh_l",
+    "lowerLegL": "calf_l",
+    "upperLegR": "thigh_r",
+    "lowerLegR": "calf_r"
+  },
+  "tintSlots": [
+    "top"
+  ]
+}

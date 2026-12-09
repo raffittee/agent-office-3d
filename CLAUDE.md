@@ -420,8 +420,8 @@ Update this table as commands land. *(planned)* marks the ones that don't exist 
 | `node spikes/renderer/measure.mjs` · `node spikes/assets/measure.mjs <dir>` | Re-run the Phase 0 measurements |
 | `npm run demo` | Dev mode with simulated agents from several providers (`AGENT_OFFICE_DEMO=1` or `--demo` on any run) |
 | `npm run hooks:install -- --provider gemini-cli` · `--provider codex` · `--provider claude-code` | Install a provider's hooks (Gemini: `--profile light` or `full`; Claude Code: the permission hook, P7; also `hooks:status`, `hooks:uninstall`) |
-| `npm run assets:fetch` · `npm run assets:build` | Download pinned asset sources into `assets-src/`, then build the committed GLBs and profiles |
-| `npm run shot` | After `npm run build`: screenshot the demo office in Chrome (`--sessions 30`, `--out <dir>`); CI runs it |
+| `npm run assets:fetch` · `npm run assets:build` | Download pinned asset sources into `assets-src/` (local packs in `assets-incoming/` are only verified), then build the committed GLBs and profiles (`-- human-m --tris 6000 --out <dir> --suffix -6k` for measurement builds) |
+| `npm run shot` | After `npm run build`: screenshot the demo office in Chrome (`--sessions 30`, `--out <dir>`, `--query humans=1`); CI runs it |
 | `npm run usage:install` · `usage:status` · `usage:uninstall` | Put the statusline tap in front of each Claude Code account's statusline (plan usage) |
 | `npm run theme:check` · `npm run theme:new -- <id>` | Validate theme packs (`-- --write-schema` regenerates the schema) and scaffold a new one |
 | `npm run soak -- --hours 8` | Accelerated soak: demo, reducer and client sim on a simulated clock; heap and per-frame cost (P8-02) |

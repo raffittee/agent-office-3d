@@ -1,0 +1,58 @@
+{
+  "human-4k": {
+    "label": "human-4k",
+    "agents": 50,
+    "calls": 157,
+    "triangles": 504030,
+    "cpuMs": 217.36,
+    "sync": 39.14,
+    "render": 168.45,
+    "callsRange": [
+      101,
+      159
+    ],
+    "errors": []
+  },
+  "human-6k": {
+    "label": "human-6k",
+    "agents": 55,
+    "calls": 155,
+    "triangles": 687752,
+    "cpuMs": 344.56,
+    "sync": 60.12,
+    "render": 273.17,
+    "callsRange": [
+      100,
+      171
+    ],
+    "errors": []
+  },
+  "human-8k": {
+    "label": "human-8k",
+    "agents": 55,
+    "calls": 151,
+    "triangles": 847496,
+    "cpuMs": 537.03,
+    "sync": 68.23,
+    "render": 456.33,
+    "callsRange": [
+      96,
+      173
+    ],
+    "errors": []
+  },
+  "robot": {
+    "label": "robot",
+    "agents": 52,
+    "calls": 163,
+    "triangles": 449040,
+    "cpuMs": 247.93,
+    "sync": 31.18,
+    "render": 207.03,
+    "callsRange": [
+      97,
+      181
+    ],
+    "errors": []
+  }
+}

@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/protocol';
 import { validateTheme, type ThemePack } from '../../../shared/theme';
+import cabinJson from '../../../themes/cabin/theme.json';
 import industrialJson from '../../../themes/industrial/theme.json';
 import modernJson from '../../../themes/modern/theme.json';
 import startupJson from '../../../themes/startup/theme.json';
@@ -20,7 +21,7 @@ import { fitModel, modelYaw } from '../render3d/models-fit';
 import { TILE_M } from '../render3d/units';
 import { floorSurface, mix, resolveLook, shade } from './look';
 
-const packs = [modernJson, industrialJson, traditionalJson, startupJson] as unknown as ThemePack[];
+const packs = [modernJson, industrialJson, traditionalJson, startupJson, cabinJson] as unknown as ThemePack[];
 const looks = packs.map(resolveLook);
 const byId = (id: string) => looks.find((l) => l.id === id)!;
 

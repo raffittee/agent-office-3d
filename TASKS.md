@@ -776,9 +776,14 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   `setBoss`, `drawables()`, re-seated on relayout and restyle; `world.ts` draws and labels `drawables()` and picks
   through `render3d/pick.ts` (agents only); `showBoss` option ("Show the Boss" in Settings); `core/boss/honesty.test.ts`
   runs 2 h of the seeded demo with and without the Boss (cold and warm start) and compares every agent every 100 ms.
-- [ ] **P10-24 Picking and the anchored card** (M) — `render3d/pick.ts` (ray → ground → tile, reusing
+- [x] **P10-24 Picking and the anchored card** (M) — `render3d/pick.ts` (ray → ground → tile, reusing
   `camera.groundAt`), `core/input/interactables.ts`, the one request card moved next to the agent (non-modal dialog,
   edge pinning, stale close), `J` = next agent that needs you (`n` already toggles names); action-safety tests (design R5).
+  Done (wave 3, Task 10): `ui/card-anchor.ts` (pure `nextAnchor`, `placeCard`; tests), `createAnchoredCard` and the
+  panel's `take`/`giveBack` in `ui/requests.ts` (the one card is moved, never cloned; "Open next to <name>" in the
+  panel), `world.onRequestPick` and `world.projectHead` in `render3d/world.ts`, Esc closes the card first. Picking stays
+  on today's screen-space pick (`render3d/pick.ts`); the ray → tile `core/input/interactables.ts` is not built, as the
+  wave-3 plan doesn't need it. Checked in Playwright on the demo with interactive mode (`docs/progress/shots/p10-24-card.png`).
 - [ ] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
   seams), Settings → Privacy → Reset local data, "Hide project names".
 - [x] **P10-26 Input router and `PlayerCommand`** (M) — one router replaces the global keydown switch and the

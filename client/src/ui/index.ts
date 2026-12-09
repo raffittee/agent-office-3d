@@ -11,7 +11,7 @@ import { createDrawer } from './drawer';
 import { isTypingTarget, nextWaiting, routeKey, type KeyAction } from './input-router';
 import { sidebarTree } from './model';
 import { createFeed, createHoverTip, createToasts, createTopbar } from './panels';
-import { createRequests } from './requests';
+import { createAnchoredCard, createRequests } from './requests';
 import { createShell } from './shell';
 import { createSidebar } from './sidebar';
 import './ui.css';
@@ -46,16 +46,22 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
   );
   const sidebar = createSidebar(store, world);
   const drawer = createDrawer(store, world, (open) => dialog(open));
-  root.append(topbar, sidebar.el, createFeed(store, world), drawer.el, createRequests(store, world), createToasts(store, world), createHoverTip(store, world));
+  const requests = createRequests(store, world);
+  root.append(topbar, sidebar.el, createFeed(store, world), drawer.el, requests.el, createToasts(store, world), createHoverTip(store, world));
 
+  /** What the panels cover (CSS px), last told to the camera; the anchored card keeps out of it too. */
+  let viewInsets = { top: 64, left: 0, right: 0, bottom: 0 };
   const insets = () => {
-    if (shell.insets) {
-      world.setViewInsets(shell.insets());
-      return;
+    if (shell.insets) viewInsets = shell.insets();
+    else {
+      const narrow = innerWidth < 760;
+      viewInsets = { top: 64, left: narrow ? 0 : sidebar.width(), right: narrow ? 0 : drawer.width(), bottom: 0 };
     }
-    const narrow = innerWidth < 760;
-    world.setViewInsets({ top: 64, left: narrow ? 0 : sidebar.width(), right: narrow ? 0 : drawer.width(), bottom: 0 });
+    world.setViewInsets(viewInsets);
   };
+  // P10-24: a click on a waiting agent opens its request card next to it (the same card as the panel's)
+  const anchored = createAnchoredCard(root, store, world, requests, () => viewInsets);
+  world.onRequestPick((agentId, requestId) => anchored.pick(agentId, requestId));
   world.onSelect(() => requestAnimationFrame(insets));
   addEventListener('resize', insets);
   insets();
@@ -87,7 +93,8 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     switch (action.do) {
       case 'close-dialog':
         return closeTopDialog();
-      case 'close-card': // the anchored request card (P10-14) isn't built yet
+      case 'close-card':
+        return anchored.close();
       case 'exit-walk': // walk mode (P10-17) isn't built yet
         return;
       case 'deselect':
@@ -142,7 +149,7 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
       typing: isTypingTarget(e.target instanceof Element ? e.target : null),
       modifier: e.ctrlKey || e.metaKey || e.altKey,
       dialogOpen: modals().length > 0,
-      cardOpen: false, // P10-14
+      cardOpen: anchored.isOpen(),
       walkMode: false, // P10-17
       selection: world.getSelection() !== null,
     });

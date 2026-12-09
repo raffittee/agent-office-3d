@@ -71,6 +71,16 @@ export interface WorldApi {
   setOptions(o: Partial<WorldSettings>): void;
   /** Viewport position just above an agent's head, or null when it isn't on screen. */
   screenPositionOf(agentId: string): { x: number; y: number } | null;
+  /**
+   * The agent's head in viewport px, on screen or not (P10-24: the anchored card re-projects it every frame and pins
+   * to an edge when `onScreen` is false); null when the agent isn't in the office.
+   */
+  projectHead(agentId: string): { x: number; y: number; onScreen: boolean } | null;
+  /**
+   * A click in 3D on a waiting agent with a pending request (P10-24): the UI opens that request's card next to it.
+   * Fired before the selection changes. Only opens the card: a click never approves or denies anything.
+   */
+  onRequestPick(cb: (agentId: string, requestId: string) => void): () => void;
   setViewInsets(insets: Partial<ViewInsets>): void;
   /** The theme in use. */
   theme(): ThemeEntry;
@@ -203,6 +213,13 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   let selection: Selection = null;
   const selectCbs = new Set<(s: Selection) => void>();
   const hoverCbs = new Set<(h: { id: string; x: number; y: number } | null) => void>();
+  const requestPickCbs = new Set<(agentId: string, requestId: string) => void>();
+  /** The agent's pending request id, when it is waiting on one (the interactive features on), else null. */
+  const pendingRequestOf = (id: string): string | null => {
+    if (!store.snapshot?.meta.interactive) return null;
+    const a = store.agent(id);
+    return a?.status === 'waiting' && a.permission ? a.permission.id : null;
+  };
   let framed = false;
   let boundsKey = '';
   let fps = 0;
@@ -290,7 +307,12 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   const offInput = attachInput(canvas, rig2d, {
     click(x, y) {
       const id = pick(x, y);
-      if (id) setSelection({ type: 'agent', id });
+      if (id) {
+        // the card first, so the selection that follows finds it already anchored to this agent
+        const req = pendingRequestOf(id);
+        if (req) requestPickCbs.forEach((cb) => cb(id, req));
+        setSelection({ type: 'agent', id });
+      }
       else {
         const room = roomAt(x, y);
         setSelection(room ? { type: 'room', id: room } : null);
@@ -467,6 +489,18 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       const r = canvas.getBoundingClientRect();
       if (pt.x < 0 || pt.y < 0 || pt.x > r.width || pt.y > r.height) return null;
       return { x: pt.x + r.left, y: pt.y + r.top };
+    },
+    projectHead(agentId) {
+      const c = sim.chars.get(agentId);
+      if (!c || c.gone) return null;
+      rig2d.project(view().headPoint(c, tmpV), pt);
+      const r = canvas.getBoundingClientRect();
+      const onScreen = !c.inside && pt.x >= 0 && pt.y >= 0 && pt.x <= r.width && pt.y <= r.height;
+      return { x: pt.x + r.left, y: pt.y + r.top, onScreen };
+    },
+    onRequestPick(cb) {
+      requestPickCbs.add(cb);
+      return () => void requestPickCbs.delete(cb);
     },
     setViewInsets(insets) {
       rig2d.insets = { ...rig2d.insets, ...insets };

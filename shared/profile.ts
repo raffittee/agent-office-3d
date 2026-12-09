@@ -1,0 +1,88 @@
+// The owner's profile (P10-13): who the Boss is and how they look. Stored by the server in <dataDir>/profile.json
+// (GET/PUT /api/profile) and cached by the client. Never built from account data: `ownerId` is a random UUID.
+//
+// The validator is strict: unknown fields are rejected, so a hand-edited file with extra keys reads as "repaired"
+// and a PUT can't smuggle anything else (an email, say) into the file.
+
+/** The Boss's look. Indices point into P10-08's appearance tables; colours are '#rrggbb'. */
+export interface BossLook {
+  skin: number;
+  hair: number;
+  hairColor: string;
+  outfit: string;
+  accessory: number;
+}
+
+export interface Profile {
+  v: 1;
+  ownerId: string;
+  name: string;
+  look: BossLook;
+}
+
+/** Largest accepted `PUT /api/profile` body (and profile.json file). */
+export const PROFILE_MAX_BYTES = 4096;
+/** Longest name, in characters (code points). */
+export const NAME_MAX = 32;
+/** Look indices are small non-negative integers (the appearance tables are short). */
+export const LOOK_INDEX_MAX = 63;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HEX = /^#[0-9a-f]{6}$/i;
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
+
+const PROFILE_KEYS = ['v', 'ownerId', 'name', 'look'] as const;
+const LOOK_KEYS = ['skin', 'hair', 'hairColor', 'outfit', 'accessory'] as const;
+const INDEX_KEYS = ['skin', 'hair', 'accessory'] as const;
+const COLOR_KEYS = ['hairColor', 'outfit'] as const;
+
+export function defaultProfile(ownerId: string): Profile {
+  return { v: 1, ownerId, name: 'Boss', look: { skin: 0, hair: 0, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 } };
+}
+
+/** A random-UUID owner id (never an email or anything from an account)? */
+export function isOwnerId(v: unknown): v is string {
+  return typeof v === 'string' && UUID.test(v);
+}
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function unknownKey(o: Record<string, unknown>, known: readonly string[]): string | undefined {
+  return Object.keys(o).find((k) => !known.includes(k));
+}
+
+export function validateProfile(x: unknown): { ok: true; value: Profile } | { ok: false; error: string } {
+  const fail = (error: string) => ({ ok: false as const, error });
+  if (!isObject(x)) return fail('profile must be an object');
+  const extra = unknownKey(x, PROFILE_KEYS);
+  if (extra !== undefined) return fail(`unknown field: ${extra.slice(0, 40)}`);
+  if (x.v !== 1) return fail('v must be 1');
+  if (!isOwnerId(x.ownerId)) return fail('ownerId must be a UUID');
+  if (typeof x.name !== 'string') return fail('name is required');
+  const name = x.name.trim();
+  if (!name || [...name].length > NAME_MAX || CONTROL.test(name)) return fail(`name must be 1 to ${NAME_MAX} printable characters`);
+  const look = x.look;
+  if (!isObject(look)) return fail('look is required');
+  const extraLook = unknownKey(look, LOOK_KEYS);
+  if (extraLook !== undefined) return fail(`unknown look field: ${extraLook.slice(0, 40)}`);
+  for (const k of INDEX_KEYS) {
+    const n = look[k];
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > LOOK_INDEX_MAX) return fail(`look.${k} must be an integer from 0 to ${LOOK_INDEX_MAX}`);
+  }
+  for (const k of COLOR_KEYS) {
+    const c = look[k];
+    if (typeof c !== 'string' || !HEX.test(c)) return fail(`look.${k} must be a colour like #a1b2c3`);
+  }
+  return {
+    ok: true,
+    value: {
+      v: 1,
+      ownerId: x.ownerId,
+      name,
+      look: { skin: look.skin as number, hair: look.hair as number, hairColor: look.hairColor as string, outfit: look.outfit as string, accessory: look.accessory as number },
+    },
+  };
+}

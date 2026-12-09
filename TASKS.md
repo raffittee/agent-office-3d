@@ -730,6 +730,7 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
 - [ ] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
   the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
+  - [x] server profile (GET/PUT /api/profile, <dataDir>/profile.json)
 - [ ] **P10-14 The Boss director** (M, trimmed in v2) — pure `client/src/core/boss/director.ts`: arrive, visit after
   a confirmed owner action, neutral check-ins past waiting agents, coffee, leave; queue, cooldown, ≤ 6 errands per hour.
   No "idle → working means you prompted" trigger.

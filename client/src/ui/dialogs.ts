@@ -214,6 +214,7 @@ export function openSettings(root: HTMLElement, world: WorldApi, alerts?: Alerts
         ['lively', t('Often')],
       ], (v) => set({ liveliness: v })),
       toggle(t('Camera follows the selected agent'), o.followSelected, (v) => set({ followSelected: v })),
+      toggle(t('Show the Boss'), o.showBoss, (v) => set({ showBoss: v })),
       select(t('Characters'), o.characters, [
         ['rigged', t('Robots')],
         ['capsule', t('Simple shapes')],

@@ -2,6 +2,7 @@
 // and one per room (its name), placed from projected 3D positions, with level of detail and decluttering.
 import * as THREE from 'three';
 import { providerShape } from '../a11y';
+import { BOSS_ID } from '../core/boss/ids';
 import type { Character } from '../core/sim/character';
 import type { RoomState } from '../core/sim/room-state';
 import type { WorldOptions } from '../core/options';
@@ -141,6 +142,8 @@ export class Overlay {
       const provider = byId.get(p.id)?.info.provider ?? '';
       e.dot.style.background = this.providerColors.get(provider) ?? '#888';
       e.dot.dataset.shape = providerShape(provider);
+      // the Boss has no provider: no dot that would make it look like an agent
+      e.dot.hidden = p.id === BOSS_ID;
       e.bubble.style.opacity = b ? String(b.opacity) : '1';
       e.el.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 4)}px) translate(-50%, -100%)`;
       e.el.hidden = false;

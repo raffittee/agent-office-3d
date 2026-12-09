@@ -759,9 +759,12 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   the canvas (`test/markers.test.ts`), and the Boss's label has the lowest declutter priority and never an alert
   (`render3d/labels.ts`); the boss corner (`boss_desk`, `boss_chair`, one `'boss'` spot) replaces the reception's
   east armchair corner (`BOSS_AREA_ID`, `core/layout/core.ts`), with kit fallbacks; `findFreeGroup` needs its `rng`.
-- [ ] **P10-23 The Boss actor, static** (M) — `sim.boss`, outside `sim.chars` (design R1); the Boss sits
+- [x] **P10-23 The Boss actor, static** (M) — `sim.boss`, outside `sim.chars` (design R1); the Boss sits
   at the boss desk; honesty test (agents identical with and without the Boss); the Boss absent from lists, counts,
-  widget and snapshot.
+  widget and snapshot. — done: `core/boss/boss.ts` (`bossInfo`, `BossActor.seatAt`, no spot reservation), `Sim.boss`,
+  `setBoss`, `drawables()`, re-seated on relayout and restyle; `world.ts` draws and labels `drawables()` and picks
+  through `render3d/pick.ts` (agents only); `showBoss` option ("Show the Boss" in Settings); `core/boss/honesty.test.ts`
+  runs 2 h of the seeded demo with and without the Boss (cold and warm start) and compares every agent every 100 ms.
 - [ ] **P10-24 Picking and the anchored card** (M) — `render3d/pick.ts` (ray → ground → tile, reusing
   `camera.groundAt`), `core/input/interactables.ts`, the one request card moved next to the agent (non-modal dialog,
   edge pinning, stale close), `N` = next agent that needs you; action-safety tests (design R5).

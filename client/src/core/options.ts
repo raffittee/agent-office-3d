@@ -10,6 +10,8 @@ export interface WorldOptions {
   liveliness: 'calm' | 'normal' | 'lively';
   /** The camera follows the selected agent. */
   followSelected: boolean;
+  /** The Boss (P10-23): the owner, sitting at the boss desk in the reception. Never counted as an agent. */
+  showBoss: boolean;
 }
 
 export const DEFAULT_WORLD_OPTIONS: WorldOptions = {
@@ -17,4 +19,5 @@ export const DEFAULT_WORLD_OPTIONS: WorldOptions = {
   bubbles: 'important',
   liveliness: 'normal',
   followSelected: false,
+  showBoss: true,
 };

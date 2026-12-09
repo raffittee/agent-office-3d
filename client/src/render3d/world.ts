@@ -10,6 +10,7 @@ import { BuildingView, type Cutaway } from './building';
 import { attachInput, CameraRig, type ViewInsets } from './camera';
 import { CharacterView } from './characters';
 import { Overlay } from './overlay';
+import { pickCandidates } from './pick';
 import { onThemesChanged, themeById, type ThemeEntry } from '../themes/registry';
 import { seasonalEntry, seasonFor, type Season, type SeasonMode } from '../themes/seasonal';
 import type { SoundCue } from '../audio/scheduler';
@@ -96,6 +97,8 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   const themeFor = (id: string | undefined): ThemeEntry => seasonalEntry(themeById(id), (shownSeason = season()));
   let theme = themeFor(options.theme || store.snapshot?.meta.theme);
   const sim = new Sim({ options: () => options, roomTheme: (seed) => theme.look.roomTheme(seed), template: theme.look.template });
+  // the Boss (P10-23) is drawn with everyone (sim.drawables()) but picked, counted and listed never
+  sim.setBoss(options.showBoss);
   const building = new BuildingView(theme.look);
   building.setShadows(parts.shadows);
   const offEnv = parts.sky.onEnv((env) => building.setEnv(env));
@@ -237,8 +240,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   const pick = (x: number, y: number): string | null => {
     let best: string | null = null;
     let bestD = PICK_PX;
-    for (const c of sim.chars.values()) {
-      if (c.gone || c.inside || c.alpha < 0.3) continue;
+    for (const c of pickCandidates(sim)) {
       // test the head and the middle of the body
       for (const h of [1, 0.55]) {
         view().headPoint(c, tmpV);
@@ -349,14 +351,14 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     if (useRig()) {
       rig!.root.visible = true;
       chars.root.visible = false;
-      rig!.sync(sim.chars.values(), dt, onScreen);
+      rig!.sync(sim.drawables(), dt, onScreen);
       // one world-matrix update per frame: the attachments read bone positions from it, and render() skips its own
       scene.updateMatrixWorld();
       rig!.attach();
     } else {
       if (rig) rig.root.visible = false;
       chars.root.visible = true;
-      chars.sync(sim.chars.values(), dt);
+      chars.sync(sim.drawables(), dt);
     }
     effects.sync(sim, view(), now, dt);
     sim.effects.length = 0;
@@ -368,7 +370,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     renderer.render(scene, rig2d.camera);
     const tLabels = performance.now();
     ema('render', tLabels - tRender);
-    overlay.update(sim.chars.values(), sim.rooms.values(), view(), rig2d, options, selection?.type === 'agent' ? selection.id : null, now);
+    overlay.update(sim.drawables(), sim.rooms.values(), view(), rig2d, options, selection?.type === 'agent' ? selection.id : null, now);
     ema('labels', performance.now() - tLabels);
     const spent = performance.now() - t0;
     cpuMs = cpuMs ? cpuMs * 0.95 + spent * 0.05 : spent;
@@ -434,6 +436,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       const themeChanged = o.theme !== undefined && o.theme !== options.theme;
       options = { ...options, ...o };
       if (o.motion !== undefined) setMotion(o.motion);
+      if (o.showBoss !== undefined) sim.setBoss(options.showBoss);
       if (o.nightBrightness !== undefined || o.daylight !== undefined) ambientAt_ = 0;
       if (themeChanged) {
         const next = themeFor(options.theme || store.snapshot?.meta.theme);

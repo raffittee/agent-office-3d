@@ -8,7 +8,9 @@ import { buildScale, cutKey, farSides, roomBrightness } from './building';
 import { frameBounds, viewAxes, ZOOM_MAX, ZOOM_MIN } from './camera';
 import { furnitureParts, wallItemShape } from './kit';
 import { BOSS_ID } from '../core/boss/ids';
+import { Sim } from '../core/sim/sim';
 import { BOSS_LABEL_PRIORITY, declutter, labelFor } from './labels';
+import { pickCandidates } from './pick';
 import { dirYaw, isSeatedPose, lookColors, poseRig, SEAT_Y, HIP_Y, turnTowards } from './pose';
 import { cappedDpr } from './scene';
 import { TILE_M, UNIT_M } from './units';
@@ -245,6 +247,30 @@ describe('labels', () => {
     ];
     expect([...declutter(items)]).toEqual(['w']);
     expect([...declutter([...items].reverse())]).toEqual(['w']);
+  });
+});
+
+describe('picking', () => {
+  it('only agents can be picked: never the Boss, nor anyone gone, hidden inside or faded out (Review Focus 1)', () => {
+    const sim = new Sim();
+    const ids = ['a', 'b', 'c', 'd'];
+    sim.applySnapshot(
+      {
+        rev: 1,
+        serverTime: T0,
+        rooms: [{ id: '/r', name: 'r', path: '/r', slot: 0, seed: 1, createdAt: T0 }],
+        agents: ids.map((id) => agent({ id, roomId: '/r' })),
+        accounts: [],
+        meta: { demo: true, sources: [], providers: [], startedAt: T0, version: 't' },
+      },
+      T0,
+    );
+    sim.setBoss(true);
+    sim.chars.get('b')!.gone = true;
+    sim.chars.get('c')!.inside = true;
+    sim.chars.get('d')!.alpha = 0.1;
+    expect([...sim.drawables()].some((c) => c.id === BOSS_ID)).toBe(true);
+    expect(pickCandidates(sim).map((c) => c.id)).toEqual(['a']);
   });
 });
 

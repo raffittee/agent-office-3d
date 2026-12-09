@@ -4,9 +4,11 @@
 // `machineUntil`, `stallBusy` and `effects` every frame and never writes them.
 // Not ported: social life (gatherings, personas, wallets: Phase 6), GitHub room effects (backlog), the World visitor
 // (never), debug injection, and the 2D art module (appearance comes from the seed in Phase 3).
+import { mulberry32 } from '../../../../shared/hash';
 import { t } from '../../../../shared/i18n';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/protocol';
 import { COL_W, COMPACT_DELAY_MS, DISMANTLE_DELAY_MS, FOOT_DX, FOOT_DY, MISSING_DEBOUNCE_MS, RUN_SPEED, TILE, WALK_SPEED } from '../constants';
+import { BossActor, bossInfo } from '../boss/boss';
 import { assembleBuilding, type BuildingLayout } from '../layout/building';
 import { RECEPTION_ID } from '../layout/core';
 import { columnsFor, inRect } from '../layout/geometry';
@@ -70,6 +72,8 @@ const INITIAL_LOUNGE_MIN_IDLE_MS = 90_000;
 /** Nobody goes for an outing in the first seconds after the page opens. */
 const INITIAL_OUTING_DELAY_MS = 5_000;
 const ENTER_MS = 180;
+/** The Boss's look and random stream, fixed until the owner's profile gives it one (P10-13). */
+const BOSS_SEED = 0x0b055;
 
 function between(rng: () => number, a: number, b: number): number {
   return a + rng() * (b - a);
@@ -77,6 +81,11 @@ function between(rng: () => number, a: number, b: number): number {
 
 export class Sim {
   readonly chars = new Map<string, Character>();
+  /**
+   * The Boss (P10-23, design R1): drawn with the agents (drawables()) but never in `chars`, so no agent loop sees it,
+   * and it reserves no spot. null = off.
+   */
+  boss: BossActor | null = null;
   readonly rooms = new Map<string, RoomState>();
   readonly spots = new SpotRegistry();
   /** Idle agents' gatherings (P6-01). */
@@ -496,6 +505,33 @@ export class Sim {
         }
       }
     }
+    // restyle() comes through here too: the Boss sits at the new building's boss desk
+    this.seatBoss();
+  }
+
+  // =================================================================== the Boss
+
+  /** Turns the Boss on or off; on, it sits at the boss desk. `name` renames a Boss that is already there. */
+  setBoss(on: boolean, name: string = t('Boss')): void {
+    if (!on) {
+      this.boss = null;
+      return;
+    }
+    if (!this.boss) this.boss = new BossActor(bossInfo(name, BOSS_SEED), mulberry32(BOSS_SEED));
+    else if (this.boss.ch.info.name !== name) this.boss.ch.info = { ...this.boss.ch.info, name };
+    this.seatBoss();
+  }
+
+  /** Everyone the renderer draws: the agents, then the Boss when it is on. Agent-only code keeps reading `chars`. */
+  *drawables(): Generator<Character> {
+    yield* this.chars.values();
+    if (this.boss) yield this.boss.ch;
+  }
+
+  /** Puts the Boss back on the building's 'boss' spot (after a relayout or a theme switch). */
+  private seatBoss(): void {
+    const spot = this.spots.ofKind('boss')[0];
+    if (this.boss && spot) this.boss.seatAt(spot);
   }
 
   // =================================================================== per-frame update
@@ -509,6 +545,7 @@ export class Sim {
       this.runCharacter(ch, dt, now);
     }
     this.social.update(now);
+    this.boss?.update(dt);
     for (const [id, ch] of this.chars) {
       if (ch.gone) {
         this.spots.releaseAll(id);

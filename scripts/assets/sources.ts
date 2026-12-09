@@ -3,6 +3,7 @@
 // downloaded by a script: they're unzipped by hand into assets-incoming/ (git-ignored), and every file the pipeline
 // reads is checked against its own pinned SHA-256 (P10-21).
 import type { CharacterProfile } from '../../shared/character-profile';
+import type { RegionBakeOptions, RetargetOptions } from './pipeline';
 
 /** A source downloaded from a URL into assets-src/<id>/. */
 export interface Source {
@@ -55,7 +56,7 @@ export const SOURCES: AnySource[] = [
   {
     id: 'universal-animation-library',
     url: 'https://opengameart.org/sites/default/files/universal_animation_librarystandard.zip',
-    sha256: null,
+    sha256: '18ff1a7215f4852b320203e8aaf02a1578b5c8eef9027fbaedfcedc7b85a3ac2',
     author: 'Quaternius',
     license: 'CC0-1.0',
     entry: 'Animation Library[Standard]/Godot/AnimationLibrary_Godot_Standard.glb',
@@ -132,6 +133,108 @@ export interface CharacterBuild {
   /** Height (m) the character should have in the office; the build measures the model and sets `scale`. */
   targetHeight: number;
   profile: Omit<CharacterProfile, 'file' | 'asset' | 'height' | 'scale'>;
+  /** Human characters (P10-01): textures baked into palette regions instead of material colours (bakeSlots). */
+  bake?: { regions: Record<string, string> } & RegionBakeOptions;
+  /** A part (hairstyle) from a local source, merged onto `bone`. */
+  hair?: { source: string; file: string; bone: string };
+  /** Clips retargeted from another rig's source (the body has none). */
+  anim?: { source: string } & RetargetOptions;
+  /** Triangle target for decimation (none = keep the model's own). */
+  triangles?: number;
+}
+
+// ---------------------------------------------------------------- human characters (P10-01 spike, ADR 0008)
+
+/** Fingers and leaf bones go: 65 joints → 23 (≤ 25, ADR 0004). Their weights move to the hand and the foot. */
+const HUMAN_DROP = /(thumb|index|middle|ring|pinky|_leaf)/i;
+
+/** Universal Animation Library (Godot, Rigify names) → Universal Base Characters (UE names). Both rest in a T-pose. */
+const UAL_TO_UBC: Record<string, string> = {
+  root: 'root',
+  'DEF-hips': 'pelvis',
+  'DEF-spine.001': 'spine_01',
+  'DEF-spine.002': 'spine_02',
+  'DEF-spine.003': 'spine_03',
+  'DEF-neck': 'neck_01',
+  'DEF-head': 'Head',
+  ...Object.fromEntries(
+    (['L', 'R'] as const).flatMap((s) => {
+      const t = s.toLowerCase();
+      return [
+        [`DEF-shoulder.${s}`, `clavicle_${t}`],
+        [`DEF-upper_arm.${s}`, `upperarm_${t}`],
+        [`DEF-forearm.${s}`, `lowerarm_${t}`],
+        [`DEF-hand.${s}`, `hand_${t}`],
+        [`DEF-thigh.${s}`, `thigh_${t}`],
+        [`DEF-shin.${s}`, `calf_${t}`],
+        [`DEF-foot.${s}`, `foot_${t}`],
+        [`DEF-toe.${s}`, `ball_${t}`],
+      ];
+    }),
+  ),
+};
+
+/**
+ * Palette regions (sRGB). `top` is near white because the renderer multiplies it by each character's shirt colour
+ * (`_TINT`); the others are fixed in the spike (P10-07 varies skin, hair and trousers).
+ */
+const HUMAN_REGIONS = { skin: '#c99a76', hair: '#4b3527', top: '#e6e6e6', bottom: '#3b4252', shoes: '#2a2624', eyes: '#2f2622', sclera: '#e9e4dc' };
+
+function human(id: string, source: string, hair: string, body: RegExp): CharacterBuild {
+  return {
+    id,
+    source,
+    keepJoint: (name) => !HUMAN_DROP.test(name),
+    targetHeight: 1.75,
+    triangles: 6000,
+    bake: {
+      regions: HUMAN_REGIONS,
+      materials: [
+        [/^MI_Hair/, ['hair']],
+        [/^MI_Eyes/, ['eyes', 'sclera']],
+        [body, ['skin', 'bottom']],
+      ],
+      // long sleeves and trousers; neck, head and hands stay skin
+      clothes: {
+        material: body,
+        joints: [
+          [/^(spine_|clavicle_|upperarm_|lowerarm_)/, 'top'],
+          [/^(pelvis|thigh_|calf_)/, 'bottom'],
+          [/^(foot_|ball_)/, 'shoes'],
+        ],
+      },
+      tint: ['top'],
+    },
+    hair: { source: 'ubc-hair', file: hair, bone: 'Head' },
+    anim: {
+      source: 'universal-animation-library',
+      bones: UAL_TO_UBC,
+      hips: ['DEF-hips', 'pelvis'],
+      clips: ['Idle_Loop', 'Walk_Loop', 'Jog_Fwd_Loop', 'Sitting_Idle_Loop', 'Idle_Talking_Loop', 'Dance_Loop'],
+    },
+    profile: {
+      seat: { back: 0, up: 0 },
+      clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sit: 'Sitting_Idle_Loop', yes: 'Idle_Talking_Loop', dance: 'Dance_Loop' },
+      bones: {
+        hips: 'pelvis',
+        spine: 'spine_01',
+        chest: 'spine_03',
+        neck: 'neck_01',
+        head: 'Head',
+        upperArmL: 'upperarm_l',
+        lowerArmL: 'lowerarm_l',
+        handL: 'hand_l',
+        upperArmR: 'upperarm_r',
+        lowerArmR: 'lowerarm_r',
+        handR: 'hand_r',
+        upperLegL: 'thigh_l',
+        lowerLegL: 'calf_l',
+        upperLegR: 'thigh_r',
+        lowerLegR: 'calf_r',
+      },
+      tintSlots: ['top'],
+    },
+  };
 }
 
 const ROBOT_FINGERS = /^(Middle|Thumb|Index|Ring|Palm1|Palm3)/;
@@ -166,4 +269,6 @@ export const CHARACTERS: CharacterBuild[] = [
       tintSlots: ['Main'],
     },
   },
+  human('human-m', 'ubc-male', 'Hair_SimpleParted.gltf', /Superhero_Male/),
+  human('human-f', 'ubc-female', 'Hair_Buns.gltf', /Superhero_Female/),
 ];

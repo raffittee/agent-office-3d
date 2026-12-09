@@ -9,7 +9,7 @@ the phase.
 
 ## Needs the owner (batched)
 
-- [ ] Slice 1: open `/?stats=1` with 30 humans (spike build) on your GPU and note the fps in `docs/spikes/humans.md`.
+- [ ] Slice 1: run `/?humans=1&stats=1` on your GPU and note the fps (30 sessions; compare with `/?stats=1`, the robot) in `docs/spikes/humans.md`.
 - [ ] Slice 2: judge the golden shots, round 1 of 2.
 
 ## Log

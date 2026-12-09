@@ -49,7 +49,8 @@ export const DEFAULT_WORLD_SETTINGS: WorldSettings = { ...DEFAULT_WORLD_OPTIONS,
 
 /** Where the pipeline's character assets are served from, and the default character. */
 const CHARACTER_BASE = 'assets/characters';
-const CHARACTER_ID = 'robot';
+// P10-01 spike: `?humans=1` swaps the robot for the Quaternius human (ADR 0008) to measure it
+const CHARACTER_ID = typeof location !== 'undefined' && new URLSearchParams(location.search).get('humans') === '1' ? 'human-m' : 'robot';
 
 export interface WorldApi {
   select(sel: Selection, opts?: { focus?: boolean }): void;

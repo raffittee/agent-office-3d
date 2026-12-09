@@ -699,8 +699,12 @@ Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md). *
 P10-21 → P10-01 ∥ P10-22/23 → P10-02 → P10-07..09 ∥ P10-12/13 → P10-24 → P10-26/17 → P10-14..16 → P10-11 → P10-25/18. Moved after
 v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress/v2-progress.md).
 
-- [ ] **P10-01 Spike: the human pack** (M) — Universal Base Characters + Universal Animation Library: bones, clips,
+- [x] **P10-01 Spike: the human pack** (M) — Universal Base Characters + Universal Animation Library: bones, clips,
   triangles, 30 in the renderer; `docs/spikes/humans.md`, ADR 0008 (supersedes ADR 0005). Needs the download.
+  Done: **pass at 6k** (155 draw calls at 30 sessions, 1.85× the robot's triangles per character); `scripts/assets/`
+  gained `decodePng`, a palette-region bake, hair-on-`Head` merge, UAL→UBC retargeting and `decimate`; `human-m`/`human-f`
+  committed, shown with `?humans=1`; [ADR 0008](docs/adr/0008-human-characters.md). Seat offset, arm layers and scale
+  go to P10-07/08; fps on a real GPU is the owner's.
 - [ ] **P10-02 Art direction** (S) — `docs/art-direction.md`, golden shots (`npm run shot -- --golden`).
 - [x] **P10-03 Renderer and lighting** (M) — done: neutral tone mapping with an exposure per hour, `low`/`medium`/`high`
   tiers with tiered sun shadows (`render3d/scene.ts`), a sky gradient and environment map (`render3d/sky.ts`),

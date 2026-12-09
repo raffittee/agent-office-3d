@@ -3,6 +3,7 @@
 // (playwright-core), waits for the scene, saves screenshots and fails on page errors or an empty scene.
 //
 //   npm run build && npm run shot [-- --out artifacts --sessions 8 --seed 7 --hour 22:30] [--themes] [--thumbs] [--golden]
+//     [--query humans=1]  (extra URL parameters for the office page, e.g. the P10-01 human characters)
 //
 // --golden (P10-19) shoots the office at 08:00, 13:30, 18:30 and 22:30 with the panels hidden (golden-<hhmm>.png) and
 // checks the mean brightness of the building: day is bright, and night, dusk and morning stay readable.
@@ -33,6 +34,8 @@ const hour = arg('hour', '');
 const allThemes = args.includes('--themes') || args.includes('--thumbs');
 const thumbs = args.includes('--thumbs');
 const golden = args.includes('--golden');
+const query = arg('query', '');
+const extra = query ? `&${new URLSearchParams(query).toString()}` : '';
 /** Hours of the golden shots, and the lowest mean brightness (0..255, of the building's own pixels) each must have. */
 const GOLDEN = [
   ['08:00', 140],
@@ -88,7 +91,7 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
-    await page.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}${hour ? `&hour=${encodeURIComponent(hour)}` : ''}`);
+    await page.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}${hour ? `&hour=${encodeURIComponent(hour)}` : ''}${extra}`);
     await page.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
     await page.waitForTimeout(6000);
     const overview = await page.evaluate(() => window.agentOffice.world.stats());
@@ -139,7 +142,7 @@ async function main() {
       for (const [h] of GOLDEN) {
         const gp = await browser.newPage({ viewport: { width: 1600, height: 900 } });
         gp.on('pageerror', (e) => errors.push(`golden ${h} pageerror: ${e.message}`));
-        await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}`);
+        await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}${extra}`);
         await gp.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
         await gp.evaluate(() => {
           document.getElementById('ui').style.visibility = 'hidden';

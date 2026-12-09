@@ -757,11 +757,17 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   - [x] client: the Settings → Boss editor (`ui/dialogs.ts`, `ui/boss-look.ts`) and `net/profile.ts` (fetch, cache,
     save). The seed comes from the owner id (`seedOf`), the outfit tints the rig and the capsules, and the Boss wears no
     badge.
-- [ ] **P10-14 The Boss director** (M, trimmed in v2) — pure `client/src/core/boss/director.ts`: arrive, visit after
+- [x] **P10-14 The Boss director** (M, trimmed in v2) — pure `client/src/core/boss/director.ts`: arrive, visit after
   a confirmed owner action, neutral check-ins past waiting agents, coffee, leave; queue, cooldown, ≤ 6 errands per hour.
-  No "idle → working means you prompted" trigger.
-- [ ] **P10-15 Presence** (S) — page visibility and input; desktop idle time through the preload.
-- [ ] **P10-16 Interactive tie-in** (S) — approving, answering and messaging send the Boss to the agent.
+  No "idle → working means you prompted" trigger. — done: `director.ts` (visit after an owner action, check-in at a
+  waiting agent once per 4 min, coffee after ~10 quiet min, 90 s cooldown, ≤ 6 per rolling hour, a stale or departed
+  agent's action dropped), `arbiter.ts` (walk mode, 60 s idle timeout), `Sim.tickBoss` runs the Boss's steps through
+  `runStep` outside `sim.chars`; `honesty.test.ts` extended (director, visits, walk mode, away, layout change mid-walk).
+- [x] **P10-15 Presence** (S) — page visibility and input; desktop idle time through the preload. — done: the model
+  (`presence.ts`, away after 5 min without input or a hidden page; the Boss fades at its desk); desktop idle time via
+  the preload deferred; the DOM listeners are in Task 13.
+- [x] **P10-16 Interactive tie-in** (S) — approving, answering and messaging send the Boss to the agent. — done: model
+  and queue (`owner-actions.ts`, `sim.bossActions` drained into the director); the UI emits are in Task 13.
 - [x] **P10-19 Day/night rework** (M, after P10-03) — done: `lightLevelsAt` with tested brightness floors
   (`core/daylight.ts`), a sunnier day, daylight in unlit rooms, a Night brightness setting, `npm run shot -- --golden`
   (four hours, a measured brightness floor each; CI); at night a lit room's floor lamps and ceiling fixtures cast warm
@@ -775,7 +781,8 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   windows are on the far walls and the sun shines from the camera's side, so the sun's real shadows give the light in
   rooms instead.
 - [ ] **P10-17 Walk mode** (M, in v0.2 scope, after P10-26) — opt-in click-to-walk (`G`, HUD button; `Esc` or 60 s idle hands back
-  to the director). No WASD, no perspective follow-cam.
+  to the director). No WASD, no perspective follow-cam. Core done (arbiter, `walk-mode` command, `Sim.tickBoss`); the
+  UI (key, ground click, HUD, toast) is Task 13.
 - [x] **P10-21 Housekeeping for v2** (S) — `assets-incoming/README.md` describes the real pack (`.gltf` + `.bin` +
   PNG), the asset pipeline reads `.gltf` folders, TASKS re-sliced — done: local sources `ubc-male`, `ubc-female`,
   `ubc-hair` in `scripts/assets/sources.ts` pin every file each `.gltf` references (SHA-256), `verifyLocal` in

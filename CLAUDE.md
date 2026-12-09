@@ -1,6 +1,6 @@
 # Agent Office — guide for AI agents
 
-> **Status: Phases 0–9 done (Phase 9: the Windows desktop app and widget; macOS and Linux builds are P9-11, later), v0.1.0 prepared (pending on the user's machine: a live Gemini CLI check, the frame-rate checks, the Claude usage tap, a look and listen at Phase 6, the Phase 7 hook and plugin on a real session, Docker against real agent folders, and the desktop app on a real desktop: widget, tray, notifications). Next: Phase 10 (look and feel, human agents, the Boss), planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md) and waiting for approval.** The phased plan lives in [TASKS.md](TASKS.md).
+> **Status: Phases 0–9 done (Phase 9: the Windows desktop app and widget; macOS and Linux builds are P9-11, later), v0.1.0 prepared (pending on the user's machine: a live Gemini CLI check, the frame-rate checks, the Claude usage tap, a look and listen at Phase 6, the Phase 7 hook and plugin on a real session, Docker against real agent folders, and the desktop app on a real desktop: widget, tray, notifications). Phase 10 (v0.2: people, the Boss, walk mode, the HUD, privacy settings) is built on branch `phase-10` and the v0.2.0 release documents are prepared (CHANGELOG, ADRs 0010 to 0012, `docs/perf.md`); `npm run release -- 0.2.0`, the tag and the merge to `main` wait for the owner's review of the look and of the frame rates on a real GPU. Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md) and [the v2 design](docs/superpowers/specs/2026-12-09-virtual-world-v2-design.md). Moved after v0.2: P10-04 (post-fx) and P10-10 (theme refresh).** The phased plan lives in [TASKS.md](TASKS.md).
 > Provider facts: [docs/providers/](docs/providers/). Decisions: [docs/adr/](docs/adr/). Spike results:
 > [docs/spikes/](docs/spikes/).
 
@@ -424,7 +424,7 @@ Update this table as commands land. *(planned)* marks the ones that don't exist 
 | `npm run shot` | After `npm run build`: screenshot the demo office in Chrome (`--sessions 30`, `--out <dir>`, `--query humans=1`); CI runs it |
 | `npm run usage:install` · `usage:status` · `usage:uninstall` | Put the statusline tap in front of each Claude Code account's statusline (plan usage) |
 | `npm run theme:check` · `npm run theme:new -- <id>` | Validate theme packs (`-- --write-schema` regenerates the schema) and scaffold a new one |
-| `npm run soak -- --hours 8` | Accelerated soak: demo, reducer and client sim on a simulated clock; heap and per-frame cost (P8-02) |
+| `npm run soak -- --hours 8` | Accelerated soak: demo, reducer and client sim on a simulated clock, with the Boss on (`-- --no-boss` to compare); heap, per-frame cost and a check that the Boss never enters the per-agent state (P8-02, P10-18) |
 | `npm run docker:up` · `npm run docker:down` | Docker with read-only mounts of only what the office reads (`-- --dry-run` prints them) |
 | `npm run release -- <version>` | Checks, then sets the version in package.json, the lockfile and the plugin; needs a CHANGELOG.md section |
 | `npm run package` · `npm run package:smoke -- <folder> [--installer]` | Build the release package into `release/` (after `npm run build`) · unpack-and-run test of it; the `release` branch pipeline ([docs/releasing.md](docs/releasing.md)) publishes it |

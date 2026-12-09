@@ -699,6 +699,14 @@ Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md). *
 P10-21 → P10-01 ∥ P10-22/23 → P10-02 → P10-07..09 ∥ P10-12/13 → P10-24 → P10-26/17 → P10-14..16 → P10-11 → P10-25/18. Moved after
 v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress/v2-progress.md).
 
+**Status (2026-12-09):** every v0.2 slice is built and tested; the v0.2.0 release documents are prepared (CHANGELOG,
+README, ADRs 0010 to 0012, `docs/perf.md`). **Not done, on purpose:** `npm run release -- 0.2.0`, the `v0.2.0` tag and
+the merge to `main`, which wait for the owner's review of the look. **Needs the owner:** the golden shots and the Boss
+in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other items in
+[the progress log](docs/progress/v2-progress.md).
+
+**Moved after v0.2:** P10-04 (post-fx on `high`) and P10-10 (theme refresh). Both stay unticked below.
+
 - [x] **P10-01 Spike: the human pack** (M) — Universal Base Characters + Universal Animation Library: bones, clips,
   triangles, 30 in the renderer; `docs/spikes/humans.md`, ADR 0008 (supersedes ADR 0005). Needs the download.
   Done: **pass at 6k** (155 draw calls at 30 sessions, 1.85× the robot's triangles per character); `scripts/assets/`
@@ -835,7 +843,14 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   `isTypingTarget`, `nextWaiting`), one listener in `ui/index.ts`, `cameraKey` exported from `render3d/camera.ts`
   (the canvas no longer handles keys in the office), `J` next agent that needs you, `L` collapses the list, `G`
   reserved for walk mode, help lists `J` and `L`.
-- [ ] **P10-18 Performance and close** (M) — `docs/perf.md` per tier, soak, screenshots, CHANGELOG, ASSETS, ADRs.
+- [x] **P10-18 Performance and close** (M) — `docs/perf.md` per tier, soak, screenshots, CHANGELOG, ASSETS, ADRs.
+  Done (wave 5, Task 15): `docs/perf.md` "v2" (draw calls and triangles per tier at 30 sessions, the four golden means,
+  the 8 h soak with the Boss on; all labelled software WebGL), `scripts/soak.ts` runs `sim.tickBoss` by default and
+  checks the Boss never enters the per-agent state (`--no-boss` to compare; `server/test/soak.test.ts` covers 2 h),
+  ADRs [0010](docs/adr/0010-boss-actor-and-commands.md) and [0011](docs/adr/0011-interaction-layer.md), "Update (v2)"
+  notes on ADRs 0003, 0005, 0007 and 0009, CHANGELOG `## 0.2.0`, README (the Boss paragraph and the hero shot),
+  ASSETS (rig profiles, the UBC licence text), the Phase 10 status below. `npm run release -- 0.2.0` is **not** run
+  (see `docs/progress/v2-progress.md`).
 - [x] **P10-27 `PlayerCommand` and `dispatch`** (S, split out of P10-26, before P10-17) — `core/boss/commands.ts`:
   `PlayerCommand` (`go`, `visit`, `return`, `walk-mode`) and a pure `dispatch(sim, cmd)`, the only way the player moves
   the Boss (design §1, R13).

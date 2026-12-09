@@ -2,6 +2,65 @@
 
 Release notes for people who use Agent Office. The day-by-day development log is in [CHANGES.md](CHANGES.md).
 
+## 0.2.0 — 2026-12-09
+
+A new look, people instead of robots, and you in the office: the Boss.
+
+### People and the Boss
+
+- **People are the default characters.** Six human models (three hairstyles per body) with skin, hair and shirt colour
+  from each agent's seed, and the Universal Animation Library's animations retargeted onto them. Settings → Characters
+  brings back the robots or the simple shapes (`?robots=1` forces the robot).
+- **The Boss is you.** A corner office in the reception with a character who sits at the desk. Settings → Boss sets its
+  name, outfit and hair (saved on the server in `profile.json`, so every browser and the desktop app share it).
+  - **A director with rules.** After you approve, deny, answer or message something from the office (and the server
+    accepted it), the Boss walks over to that agent. It also checks in on an agent that is waiting, goes for coffee
+    after a long quiet spell, and fades away when you step away from the screen. At most six errands an hour, and it
+    never claims that you prompted anything.
+  - **Walk mode.** Press `G` and click the floor to send the Boss there. Esc, or a minute without input, hands it back.
+  - **It is never an agent.** The Boss is not in the list, the counts, the widget or the snapshot, and the agents
+    behave exactly the same with and without it (tested over two simulated hours).
+
+### Seeing and answering
+
+- **A request card next to the agent.** Click a waiting agent in the office and its permission request or question
+  opens right next to it (the same card as in the panel; Esc closes it). `J` jumps to the next agent that needs you
+  and opens its request. Nothing is approved by a click: only the card's buttons answer.
+- **A HUD.** Chips for Walk, Next needs you and Ambient mode, and a quiet "Reconnecting…" pill when the stream drops.
+- **Ambient mode.** `H` hides the panels so you can just watch; `H` or Esc brings them back.
+- **Light and colour.** A clay-day and lamplight-night palette from one set of tokens, and a "needs you" colour
+  (magenta-pink) that nothing else uses.
+- **Keyboard.** New: `J` (next agent that needs you), `L` (collapse the list), `G` (walk mode), `H` (ambient mode).
+  Esc closes one layer per press: dialog, request card, walk mode, ambient mode, then the selection. Keys typed into a
+  field or a dialog no longer reach the office.
+
+### Privacy
+
+- **Settings → Privacy:**
+  - **Hide project names** draws every room as "Room 1", "Room 2" and so on, and leaves out paths, in the office, the
+    list, the details, the feed and the notifications. It doesn't hide task titles, commands or file names.
+  - **Reset local data** clears what this browser saved (settings, sounds, the cached Boss profile). The server's
+    profile is untouched.
+- **Every field of the snapshot has a data class** (structure, opt-in, sensitive content, paths and identity, control),
+  and a test fails when a field is added without one. It filters nothing today. It is the groundwork for letting
+  someone else look at an office one day ([ADR 0012](docs/adr/0012-visitors-non-goals.md)).
+
+### Performance
+
+- At 30 sessions in 6 rooms: 127 draw calls and about 520 k triangles on `medium` (budget: under 300 calls). People
+  cost triangles, not draw calls. An eight-hour accelerated soak with the Boss on keeps the heap flat (+0.1 MB) and the
+  Boss's tick under 0.2 ms per frame. Details and the software-rendering caveat: [docs/perf.md](docs/perf.md).
+
+### Known
+
+- **Needs your GPU.** The 60 fps check was done in software rendering only. Open `/?stats=1` on your machine
+  (`&robots=1` to compare with the robot).
+- People don't blink yet and their stride isn't matched to the walk speed.
+- The panels still use emoji, not an icon set, and the sidebar starts open.
+- Post-fx on the highest graphics tier and a refresh of the five themes are planned for a later release.
+- The widget in the desktop app is still a status view: the Boss and walk mode are in the full window only.
+- The Boss always looks male for now, and uses the page's own activity (not the system idle time) to know you are away.
+
 ## 0.1.0 — 2026-10-25
 
 The first release: a 3D office in your browser that shows what your AI coding agents are doing, live.

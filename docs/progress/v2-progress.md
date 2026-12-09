@@ -31,6 +31,17 @@ the phase.
   [walk](shots/p10-17-walk.png), [HUD](shots/p10-11-hud.png), [ambient](shots/p10-11-ambient.png),
   [reconnecting](shots/p10-11-reconnecting.png). Judge: the chips' place above the activity panel (not quite "bottom
   centre"), their 44 px height, and whether a click on a wall face sending the Boss to the floor behind it is fine.
+- [ ] Settings → Privacy ([shot](shots/p10-25-privacy.png)): turn on "Hide project names" (the rooms become "Room 1",
+  "Room 2" in the office, the list, the details, the feed and the notifications; paths are left out), and try "Reset
+  local data" (it reloads; the Boss's profile comes back from the server). Task titles, commands and file names are not
+  hidden.
+- [ ] **The frame rate on your GPU** (all of `docs/perf.md`'s v2 numbers are software WebGL): open `/?stats=1` and
+  `/?robots=1&stats=1` at 30 sessions (`/?mock=1&sessions=30&stats=1`); the budget is 60 fps.
+- [ ] **When you are happy, release v0.2.0 yourself**: `npm run release -- 0.2.0` (checks, then sets the version in
+  `package.json`, the lockfile and the plugin; it has no dry-run flag, so it was not run), then tag `v0.2.0` and merge
+  `phase-10` into `main` as [docs/releasing.md](../releasing.md) says. The CHANGELOG heading says 2026-12-09: change it
+  if the release is on another day. The README's hero shot (`docs/images/office.png`) is the 13:30 golden shot and shows
+  the December decorations.
 - [ ] Art direction round 1: judge `docs/progress/shots/p10-02-round1-*`. That's the four golden shots, the UI in light
   and dark, and Settings → Boss; the questions are in [docs/art-direction.md](../art-direction.md). The "needs you"
   colour is now magenta-pink `#cf2f8b`, no longer orange.
@@ -142,3 +153,21 @@ the phase.
   fading tile ring, `H` ambient mode, `J` opens the card, the HUD chips, the "Reconnecting…" pill, presence listeners and
   the owner-action emits (after a 2xx only). With Task 12 this completes P10-14..17 and P10-11 (two sub-items open:
   SVG sprite icons, sidebar collapsed by default).
+
+### 2026-12-09 15:30
+
+- **Wave 5 done on `phase-10`: P10-25 visitor seams and P10-18 performance and close.** That finishes every v0.2 slice
+  except the two moved after v0.2 (P10-04 post-fx, P10-10 theme refresh).
+- **P10-25:** `shared/classification.ts` (a `satisfies Record<keyof X, FieldClass>` table per interface, and
+  `unclassifiedKeys`, a recursive walk), tested over 120 simulated minutes of the demo office and over a snapshot with
+  every optional field; `core/display-names.ts` and Settings → Privacy (Hide project names, Reset local data);
+  [ADR 0012](../adr/0012-visitors-non-goals.md). Checked in Chromium on the demo: with the toggle on, no room name or path
+  appears in the page's text or its tooltips, the search finds "Room 1" and not the real name, and it survives a reload.
+- **P10-18:** `docs/perf.md` v2 (software WebGL, labelled): `medium` 127 draw calls and 519 k triangles at 30 sessions
+  (budget 300), `low` 83, robots 127 and 331 k; golden 162/161/112/73; an 8 h soak with the Boss on: heap +0.1 MB,
+  the Boss's tick about 0.01 ms per frame, 0 leaks of the Boss into the per-agent state in 864,003 frames. ADRs 0010 to
+  0012, "Update (v2)" notes on ADRs 0003, 0005, 0007 and 0009, CHANGELOG `## 0.2.0`, README, ASSETS, CLAUDE.md status.
+- **Release preparation:** `npm run release -- 0.2.0` was **not** run (no dry-run flag; it would edit `package.json`, the
+  lockfile and the plugin's version). Nothing was tagged or merged. The owner runs the release when happy (see the list at
+  the top).
+- **Next:** the owner's review (the list at the top); then the release, and P10-04 and P10-10 after it.

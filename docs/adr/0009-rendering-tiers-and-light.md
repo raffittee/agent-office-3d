@@ -43,3 +43,16 @@ the office was close to unreadable. The windows were flat pale panels.
 - The theme's `lighting` values are now midday values that the renderer scales (documented in `docs/themes.md`).
 - Open: lamp light pools and a rim light on characters at night (P10-19), post-fx on `high` (P10-04), PBR materials
   (P10-05).
+
+## Update (v2, 2026-12-09)
+
+**The tiers with people.** The default characters are now the human models (about 6 k triangles each against the
+robot's 3.2 k), still one draw call each. The tiers kept their meaning, and the numbers moved
+([docs/perf.md](../perf.md), measured in software WebGL): at 30 sessions `medium` draws 127 calls and 519 k triangles
+(robots: 127 calls, 331 k), `low` 83 calls and 277 k, and `high` the same geometry as `medium` with a larger shadow map
+refreshed every frame. All are under the 300 draw-call budget. People cost triangles, not calls, and the shadow pass
+draws them a second time, so on an integrated GPU the triangle count is the figure to watch: the owner's frame rates
+(`/?stats=1`) are still pending, and a lower-detail model for far characters is the first lever if they fall short.
+Post-fx on `high` (SSAO, bloom, SMAA, P10-04) is moved after v0.2. The building and furniture are still Lambert: P10-05
+shipped the procedural kit v2 (chamfers, props, baked floor shadows) instead of Standard-lite materials. The v2 colours (the clay-day and lamplight palettes, [docs/art-direction.md](../art-direction.md))
+go through the same day/night levels as before.

@@ -11,6 +11,12 @@ open session becomes a room, and each agent is a character in it:
 
 ![The office in demo mode](docs/images/office.png)
 
+- **You are in the office too:** the **Boss** sits in a corner office in the reception. When you approve, deny or
+  answer something from the office (the [interactive features](docs/interactive.md), off by default), the Boss walks
+  over to that agent. Press `G` to walk it yourself (click the floor),
+  `J` to jump to the next agent that needs you and open its request next to it, and `H` to hide the panels and just
+  watch. The Boss is never counted as an agent, and the agents behave the same with and without it. People are the
+  default characters (Settings → Characters brings back the robots).
 - **Works with several tools:** Claude Code, Gemini CLI, Codex and your own agents report through one event
   protocol.
 - **Themeable:** five built-in themes (modern, industrial loft, traditional, startup, cozy cabin), seasonal
@@ -18,7 +24,8 @@ open session becomes a room, and each agent is a character in it:
 - **Local and private:**
   - binds to `127.0.0.1` and reads agent folders read-only;
   - never opens credential files;
-  - masks secrets and sends no telemetry.
+  - masks secrets and sends no telemetry;
+  - Settings → Privacy hides project names (rooms show as "Room 1", "Room 2") and resets what the browser saved.
 
 ## Desktop app (Windows)
 

@@ -793,9 +793,13 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   (the canvas no longer handles keys in the office), `J` next agent that needs you, `L` collapses the list, `G`
   reserved for walk mode, help lists `J` and `L`.
 - [ ] **P10-18 Performance and close** (M) — `docs/perf.md` per tier, soak, screenshots, CHANGELOG, ASSETS, ADRs.
-- [ ] **P10-27 `PlayerCommand` and `dispatch`** (S, split out of P10-26, before P10-17) — `core/boss/commands.ts`:
+- [x] **P10-27 `PlayerCommand` and `dispatch`** (S, split out of P10-26, before P10-17) — `core/boss/commands.ts`:
   `PlayerCommand` (`go`, `visit`, `return`, `walk-mode`) and a pure `dispatch(sim, cmd)`, the only way the player moves
   the Boss (design §1, R13).
+  Done (wave 3, Task 11): `core/boss/commands.ts` (`PlayerCommand`, pure `dispatch`), `Sim.dispatch`, `BossActor.control`
+  (`'director' | 'player'`); invalid commands return false and change nothing; `walk-mode` flips the control; `go`,
+  `visit` and `return` queue steps on `boss.ch.queue` that wait for the Boss runner (P10-17); `commands.test.ts` reruns
+  the honesty check with commands flowing (agents identical).
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

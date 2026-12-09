@@ -756,7 +756,8 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   - [x] retuned layers (seated typing, raised hand, per-model arm tuning)
   - [ ] blinking (the faces are baked colour regions; needs eyelids or a morph, not done)
   - [ ] stride matching (walk speed against the clip's stride, not done)
-- [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`.
+- [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`. (in progress: feat/p10-28-people-polish; the
+  four packs other than modern: cabin, industrial, startup, traditional)
 - [x] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip. — done: the tokens
   and dark mode (P10-02), the HUD (`ui/hud.ts`, `hud-model.ts`: Walk `G`, Next needs you `J` with a count in the
   reserved alert hue only when somebody waits, Ambient `H`; 44 px chips, `aria-pressed`, sits above the activity
@@ -858,6 +859,13 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   (`'director' | 'player'`); invalid commands return false and change nothing; `walk-mode` flips the control; `go`,
   `visit` and `return` queue steps on `boss.ch.queue` that wait for the Boss runner (P10-17); `commands.test.ts` reruns
   the honesty check with commands flowing (agents identical).
+
+- [ ] **P10-28 Blinking** (S) — the people blink at random intervals (the eyes close to the lid colour, no morph
+  targets needed); off under reduced motion. (in progress: feat/p10-28-people-polish)
+- [ ] **P10-29 Stride matching** (S) — walk and run clip speed follows the character's real ground speed, so feet
+  don't skate. (in progress: feat/p10-28-people-polish)
+- [ ] **P10-30 Hair plus beard** (S) — male models get a hairstyle together with the beard instead of a bald head with a
+  beard (`human-m-*-beard`). (in progress: feat/p10-28-people-polish)
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

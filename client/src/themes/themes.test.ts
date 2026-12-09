@@ -66,12 +66,12 @@ describe('resolveLook', () => {
       }
     }
     const st = byId('startup').roomTheme(0);
-    expect(st.chairVariant).toBe('#ff4f8b');
+    expect(st.chairVariant).toBe('#9a82ff');
   });
 
   it('lighting and practicals', () => {
     expect(byId('industrial').lighting.practical).toBe('#ffb45e');
-    expect(byId('startup').lighting.practical).toBe('#ff4f8b');
+    expect(byId('startup').lighting.practical).toBe('#7b5cff');
     expect(byId('modern').lighting.intensity).toBe(1.9);
   });
 

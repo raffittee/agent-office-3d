@@ -102,12 +102,15 @@ export class Director {
     if (!i.atDesk) return { kind: 'return' };
     if (!i.present) return null;
 
-    if (this.lastErrandAt !== null && now - this.lastErrandAt < this.opts.cooldownMs) return null;
     this.starts = this.starts.filter((t) => now - t < this.opts.windowMs);
     if (this.starts.length >= this.opts.maxPerWindow) return null;
 
+    // the owner's own confirmed action answers at once: it skips the cooldown (a check-in or coffee a moment ago must
+    // not delay it) but still counts toward the hourly cap above
     const action = this.pending.shift();
     if (action) return this.count(now, { kind: 'visit', agentId: action.agentId, why: 'owner-action' }, action.agentId);
+
+    if (this.lastErrandAt !== null && now - this.lastErrandAt < this.opts.cooldownMs) return null;
 
     const next = i.waiting.find((id) => i.known.has(id) && now - (this.checkedIn.get(id) ?? -Infinity) >= this.opts.checkInEveryMs);
     if (next !== undefined) return this.count(now, { kind: 'visit', agentId: next, why: 'check-in' }, next);

@@ -103,6 +103,16 @@ describe('Director', () => {
     expect(d.decide(input({ now: T0 + at + 1_000 }))).toBeNull();
   });
 
+  it('an owner action is not delayed by the cooldown of an errand a moment ago, but still counts toward the cap', () => {
+    const d = dir();
+    d.decide(input());
+    expect(d.decide(input({ now: T0 + 1_000, waiting: ['a'] }))).toEqual({ kind: 'visit', agentId: 'a', why: 'check-in' });
+    // 10 s later (inside the 90 s cooldown) the owner approves something: the Boss goes at once
+    expect(d.decide(input({ now: T0 + 11_000, actions: [action('b', T0 + 10_500)] }))).toEqual({ kind: 'visit', agentId: 'b', why: 'owner-action' });
+    // a check-in would still have to wait out the cooldown
+    expect(d.decide(input({ now: T0 + 12_000, waiting: ['c'] }))).toBeNull();
+  });
+
   it('busy or player control gives nothing', () => {
     const d = dir();
     d.decide(input());
@@ -137,6 +147,7 @@ describe('Director', () => {
     const rng = mulberry32(99);
     const d = new Director(mulberry32(5));
     const errands: number[] = [];
+    const nonOwner = new Set<number>();
     let busyUntil = 0;
     let waitingIds: string[] = [];
     let nextWaitingAt = 0;
@@ -152,11 +163,13 @@ describe('Director', () => {
       const e = d.decide(input({ now: T0 + t, busy: t < busyUntil, waiting: waitingIds, known, actions }));
       if (e && (e.kind === 'visit' || e.kind === 'coffee')) {
         errands.push(t);
+        if (!(e.kind === 'visit' && e.why === 'owner-action')) nonOwner.add(t);
         busyUntil = t + 20_000;
       }
     }
     expect(errands.length).toBeGreaterThan(100);
-    for (let i = 1; i < errands.length; i++) expect(errands[i]! - errands[i - 1]!).toBeGreaterThanOrEqual(90_000);
+    // the cooldown holds for check-ins and coffee; an owner's own confirmed action skips it (but counts in the cap)
+    for (let i = 1; i < errands.length; i++) if (nonOwner.has(errands[i]!)) expect(errands[i]! - errands[i - 1]!).toBeGreaterThanOrEqual(90_000);
     for (let i = 0; i + 6 < errands.length; i++) expect(errands[i + 6]! - errands[i]!, `window at ${errands[i]}`).toBeGreaterThanOrEqual(HOUR);
   });
 

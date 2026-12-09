@@ -1248,3 +1248,131 @@ html.shell-widget .ui-anchor-note {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   border-radius: 6px;
 }
+
+/* ---- The HUD, ambient mode and the reconnecting state (P10-11, P10-17) ---- */
+.ui-hud {
+  position: absolute;
+  /* just above the activity panel (hud.ts keeps --feed-h in step with its height) */
+  left: 304px;
+  bottom: calc(var(--feed-h, 0px) + 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  z-index: 4;
+  pointer-events: none;
+}
+.ui-hud > * {
+  pointer-events: auto;
+}
+.ui-hud-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ui-hud-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--panel-glass);
+  color: var(--text);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(6px);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ui-hud-chip:hover {
+  border-color: var(--accent);
+}
+.ui-hud-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ui-hud-chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+/* the reserved "needs you" hue: only on Next, only while somebody is waiting */
+.ui-hud-chip.alert {
+  background: var(--alert);
+  border-color: var(--alert);
+  color: var(--alert-text);
+}
+.ui-hud-chip kbd {
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  min-width: 18px;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  text-align: center;
+  opacity: 0.75;
+}
+.ui-hud-count:not(:empty) {
+  font-weight: 700;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.28);
+  text-align: center;
+}
+.ui-reconnect {
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: var(--panel-glass);
+  box-shadow: var(--shadow);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.ui-reconnect:empty {
+  display: none;
+}
+/* the stream is down: what the office shows may be stale, so its colour is turned down */
+#world {
+  transition: filter 0.4s;
+}
+.ui-reconnecting #world {
+  filter: saturate(0.6);
+}
+
+/* ambient mode: only the office, the open card, the Requests panel and the HUD */
+.ui-ambient .ui-topbar,
+.ui-ambient .ui-sidebar,
+.ui-ambient .ui-feed {
+  display: none;
+}
+.ui-ambient .ui-hud {
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  align-items: center;
+}
+.ui-ambient .ui-toasts {
+  top: 16px;
+}
+
+@media (max-width: 760px) {
+  .ui-hud {
+    left: 12px;
+    right: 12px;
+  }
+  .ui-hud-chip kbd {
+    display: none;
+  }
+  .ui-ambient .ui-hud {
+    left: 12px;
+    right: 12px;
+    transform: none;
+  }
+}
+html.shell-widget .ui-hud {
+  display: none !important;
+}

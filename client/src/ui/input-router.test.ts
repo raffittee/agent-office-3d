@@ -1,20 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { isTypingTarget, nextWaiting, routeKey, type KeyCtx } from './input-router';
 
-const idle: KeyCtx = { typing: false, modifier: false, dialogOpen: false, cardOpen: false, walkMode: false, selection: false };
+const idle: KeyCtx = { typing: false, modifier: false, dialogOpen: false, cardOpen: false, walkMode: false, ambient: false, selection: false };
 const ctx = (o: Partial<KeyCtx> = {}): KeyCtx => ({ ...idle, ...o });
 
 describe('routeKey: Escape closes exactly one layer, top first', () => {
-  const layers = ['dialogOpen', 'cardOpen', 'walkMode', 'selection'] as const;
-  const actions = ['close-dialog', 'close-card', 'exit-walk', 'deselect'] as const;
-  // every combination of the four layers, with and without typing (Escape is routed even while typing)
-  for (let mask = 0; mask < 32; mask++) {
+  const layers = ['dialogOpen', 'cardOpen', 'walkMode', 'ambient', 'selection'] as const;
+  const actions = ['close-dialog', 'close-card', 'exit-walk', 'exit-ambient', 'deselect'] as const;
+  // every combination of the five layers, with and without typing (Escape is routed even while typing)
+  for (let mask = 0; mask < 64; mask++) {
     const c = ctx({
       dialogOpen: !!(mask & 1),
       cardOpen: !!(mask & 2),
       walkMode: !!(mask & 4),
-      selection: !!(mask & 8),
-      typing: !!(mask & 16),
+      ambient: !!(mask & 8),
+      selection: !!(mask & 16),
+      typing: !!(mask & 32),
     });
     const first = layers.findIndex((l) => c[l]);
     const want = first < 0 ? 'camera-escape' : actions[first];
@@ -43,6 +44,8 @@ describe('routeKey: shortcuts', () => {
     ['L', 'toggle-sidebar'],
     ['g', 'toggle-walk'],
     ['G', 'toggle-walk'],
+    ['h', 'toggle-ambient'],
+    ['H', 'toggle-ambient'],
   ])('%s → %s', (key, want) => {
     expect(routeKey(key, idle)).toEqual({ do: want });
   });
@@ -80,14 +83,19 @@ describe('routeKey: only Escape gets through while typing, with a modifier, or u
   it("'w' while typing → none", () => {
     expect(routeKey('w', ctx({ typing: true }))).toEqual({ do: 'none' });
   });
+  it("'h' while typing, or with a dialog open → none (AC7)", () => {
+    expect(routeKey('h', ctx({ typing: true }))).toEqual({ do: 'none' });
+    expect(routeKey('H', ctx({ typing: true }))).toEqual({ do: 'none' });
+    expect(routeKey('h', ctx({ dialogOpen: true }))).toEqual({ do: 'none' });
+  });
   it("'j' with a modifier → none", () => {
     expect(routeKey('j', ctx({ modifier: true }))).toEqual({ do: 'none' });
   });
   it('nothing but Escape reaches the office while a dialog is open (AC7)', () => {
-    for (const k of ['w', 'W', 'g', 'n', 'b', 'j', 'l', '?', ',', '/', 'ArrowUp']) expect(routeKey(k, ctx({ dialogOpen: true }))).toEqual({ do: 'none' });
+    for (const k of ['w', 'W', 'g', 'h', 'n', 'b', 'j', 'l', '?', ',', '/', 'ArrowUp']) expect(routeKey(k, ctx({ dialogOpen: true }))).toEqual({ do: 'none' });
   });
   it('typing a capital or a symbol in a field triggers nothing', () => {
-    for (const k of ['N', 'G', '?', '/', '+']) expect(routeKey(k, ctx({ typing: true }))).toEqual({ do: 'none' });
+    for (const k of ['N', 'G', 'H', '?', '/', '+']) expect(routeKey(k, ctx({ typing: true }))).toEqual({ do: 'none' });
   });
 });
 

@@ -8,6 +8,7 @@ import { DEFAULT_WORLD_OPTIONS, migrateCharacters, type CharacterSetting, type W
 import { BOSS_ID } from '../core/boss/ids';
 import { Sim } from '../core/sim/sim';
 import type { OfficeStore } from '../net/store';
+import { TileMarker } from './tile-marker';
 import { BuildingView, type Cutaway } from './building';
 import { attachInput, CameraRig, cameraKey, type ViewInsets } from './camera';
 import { CharacterView } from './characters';
@@ -26,7 +27,7 @@ import { ambientAt, approachAmbient, clampNightBrightness, effectiveHour, lightL
 import { updateGlass } from './glass';
 import { applyDaylight, applyLighting, createScene, type Quality } from './scene';
 import { ScreenView } from './screens';
-import { mx, mz, tm } from './units';
+import { mx, mz, tm, TILE_M } from './units';
 
 export type Selection = { type: 'agent'; id: string } | { type: 'room'; id: string } | null;
 
@@ -81,6 +82,18 @@ export interface WorldApi {
    */
   onRequestPick(cb: (agentId: string, requestId: string) => void): () => void;
   setViewInsets(insets: Partial<ViewInsets>): void;
+  /**
+   * The floor tile under a viewport position (CSS px), or null when the point misses the floor or the building's
+   * grid (P10-17, walk mode). Whether the tile can be walked on is the sim's call (`sim.dispatch`).
+   */
+  groundTile(clientX: number, clientY: number): { tx: number; ty: number } | null;
+  /**
+   * Is the owner at the screen (P10-15)? Asked every frame; the Boss fades away at its desk while it says no. Without
+   * one the page being visible is the only signal.
+   */
+  setPresence(present: () => boolean): void;
+  /** The Boss's own news: 'timeout' when walk mode hands it back to the director after 60 s without input (P10-17). */
+  onBossEvent(cb: (e: 'timeout') => void): () => void;
   /** The theme in use. */
   theme(): ThemeEntry;
   /** Frame stats for the debug readout and the smoke test. */
@@ -149,9 +162,10 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     near: () => Math.max(0.45, Math.min(1, 0.3 + rig2d.pxPerMetre / 230)),
   };
   const screens = new ScreenView();
+  const marker = new TileMarker();
   const effects = new EffectsView();
   const lamps = new LampView();
-  scene.add(building.root, models.root, chars.root, screens.mesh, effects.root, lamps.root);
+  scene.add(building.root, models.root, chars.root, screens.mesh, effects.root, lamps.root, marker.mesh);
   const applyTheme = (next: ThemeEntry) => {
     theme = next;
     applyLighting(parts, next.look);
@@ -242,6 +256,21 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     if (!store.snapshot?.meta.interactive) return null;
     const a = store.agent(id);
     return a?.status === 'waiting' && a.permission ? a.permission.id : null;
+  };
+  let presence: () => boolean = () => !document.hidden;
+  const bossCbs = new Set<(e: 'timeout') => void>();
+  /** Walk mode (P10-17): the player steers the Boss, so a click on the floor is a destination, not a deselect. */
+  const walking = () => sim.boss?.control === 'player';
+  let hoverId: string | null = null;
+  let cursorWalk = false;
+  const groundTile = (clientX: number, clientY: number): { tx: number; ty: number } | null => {
+    const r = canvas.getBoundingClientRect();
+    const g = rig2d.groundAt(clientX - r.left, clientY - r.top);
+    if (!g) return null;
+    const tx = Math.floor(g.x / TILE_M);
+    const ty = Math.floor(g.z / TILE_M);
+    const grid = sim.building.grid;
+    return tx >= 0 && ty >= 0 && tx < grid.w && ty < grid.h ? { tx, ty } : null;
   };
   let framed = false;
   let boundsKey = '';
@@ -336,17 +365,25 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
         if (req) requestPickCbs.forEach((cb) => cb(id, req));
         setSelection({ type: 'agent', id });
       }
-      else {
+      else if (walking()) {
+        // walk mode: the floor is a destination. A wall, a desk or the outside is refused by the sim: nothing moves,
+        // and no marker shows
+        const r = canvas.getBoundingClientRect();
+        const tile = groundTile(x + r.left, y + r.top);
+        if (tile && sim.dispatch({ kind: 'go', tx: tile.tx, ty: tile.ty })) marker.show(tile.tx, tile.ty, Date.now());
+      } else {
         const room = roomAt(x, y);
         setSelection(room ? { type: 'room', id: room } : null);
       }
     },
     hover(x, y) {
       const id = pick(x, y);
-      canvas.style.cursor = id ? 'pointer' : '';
+      hoverId = id;
+      canvas.style.cursor = id ? 'pointer' : walking() ? 'crosshair' : '';
       hoverCbs.forEach((cb) => cb(id ? { id, x, y } : null));
     },
     leave() {
+      hoverId = null;
       hoverCbs.forEach((cb) => cb(null));
     },
     overview: () => api.overview(),
@@ -377,6 +414,13 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       sim.update(step, now);
       left -= step;
     } while (left > 1e-6);
+    // the Boss walks after the agents have moved (design §1): its director, walk mode, and its fade with presence
+    if (sim.tickBoss({ present: presence() }, now) === 'timeout') bossCbs.forEach((cb) => cb('timeout'));
+    marker.update(now);
+    if (walking() !== cursorWalk) {
+      cursorWalk = walking();
+      if (!hoverId) canvas.style.cursor = cursorWalk ? 'crosshair' : '';
+    }
     ema('sim', performance.now() - tSim);
     if (!framed && sim.initialized) {
       framed = true;
@@ -530,6 +574,14 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     setViewInsets(insets) {
       rig2d.insets = { ...rig2d.insets, ...insets };
     },
+    groundTile,
+    setPresence(fn) {
+      presence = fn;
+    },
+    onBossEvent(cb) {
+      bossCbs.add(cb);
+      return () => void bossCbs.delete(cb);
+    },
     theme: () => theme,
     setBoss(name, look, seed) {
       boss.name = name;
@@ -558,6 +610,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       effects.dispose();
       screens.dispose();
       lamps.dispose();
+      marker.dispose();
       chars.dispose();
       parts.dispose();
     },

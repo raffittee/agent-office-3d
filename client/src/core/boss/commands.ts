@@ -58,6 +58,15 @@ export function dispatch(sim: Sim, cmd: PlayerCommand): boolean {
   }
 }
 
+/**
+ * Can the player walk the Boss right now? Only with the Boss on, a building built from a snapshot, and a boss desk in
+ * it. Otherwise `G` does nothing visible (the HUD would show a walk mode with nothing to walk). An office with no
+ * agents still has the boss's own area, so there the Boss can walk.
+ */
+export function canWalk(sim: Sim): boolean {
+  return !!sim.boss && sim.initialized && sim.spots.ofKind('boss').length > 0;
+}
+
 /** How long the Boss stays next to the agent it visited. */
 export const VISIT_PAUSE_MS = 3500;
 export const COFFEE_PAUSE_MS = 3500;

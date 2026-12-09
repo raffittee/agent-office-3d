@@ -120,6 +120,15 @@ export function createFeed(store: OfficeStore, world: WorldApi): HTMLElement {
 // the design tokens (ui/tokens.ts); 'alert' notices are almost all "needs you", so they take the reserved hue
 const LEVEL_COLORS: Record<NoticeLevel, string> = { info: 'var(--accent)', success: 'var(--ok)', warn: 'var(--warn)', alert: 'var(--alert)' };
 
+/** A quiet, self-closing toast in the toasts container (a polite live region): news that needs no click. */
+export function quietToast(root: HTMLElement, text: string): void {
+  const toast = el('div', 'ui-toast', text);
+  toast.style.setProperty('--c', 'var(--accent)');
+  root.prepend(toast);
+  while (root.children.length > 4) root.lastElementChild?.remove();
+  setTimeout(() => toast.remove(), 6_000);
+}
+
 export function createToasts(store: OfficeStore, world: WorldApi): HTMLElement {
   const root = el('div', 'ui-toasts');
   root.setAttribute('role', 'status');

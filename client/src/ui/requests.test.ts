@@ -1,7 +1,7 @@
 // Request cards (P7-01/P7-02): which requests show, and the question form's answers.
 import { describe, expect, it } from 'vitest';
 import type { AgentInfo, AskQuestion, OfficeSnapshot } from '../../../shared/protocol';
-import { formAnswers, pendingRequests, suggestionLabel } from './requests';
+import { formAnswers, ownerActionOf, pendingRequests, suggestionLabel } from './requests';
 
 const Q: AskQuestion[] = [
   { index: 0, question: 'DB?', options: [{ index: 0, label: 'Postgres' }, { index: 1, label: 'SQLite' }] },
@@ -33,5 +33,15 @@ describe('request cards', () => {
 
   it('labels the rule suggestions', () => {
     expect(suggestionLabel(['Bash(npm test:*)'], 'localSettings')).toBe('Always allow Bash(npm test:*) (this project, just you)');
+  });
+});
+
+describe('what a decision means for the Boss (P10-16)', () => {
+  it('approving, denying and answering are owner actions; handing back to the terminal is not', () => {
+    expect(ownerActionOf({ behavior: 'allow' })).toBe('approved');
+    expect(ownerActionOf({ behavior: 'allow', suggestion: 1 })).toBe('approved');
+    expect(ownerActionOf({ behavior: 'deny' })).toBe('denied');
+    expect(ownerActionOf({ behavior: 'answer', answers: [] })).toBe('answered');
+    expect(ownerActionOf({ behavior: 'terminal' })).toBeNull();
   });
 });

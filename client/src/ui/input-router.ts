@@ -1,7 +1,7 @@
 // The keyboard input router (P10-26): one place that decides what a key press does. `routeKey` is a pure decision
 // (key + context → action); `ui/index.ts` owns the one DOM listener and carries the action out.
 //
-// Layers, top first: dialog > anchored card > walk mode > selection > camera. Escape closes exactly one layer per
+// Layers, top first: dialog > anchored card > walk mode > ambient mode > selection > camera. Escape closes exactly one layer per
 // press, in that order. Every other key is ignored while the user types in a field, holds Ctrl/Meta/Alt, or has a
 // modal dialog open (AC7: those keys belong to the top layer). Letters match case-insensitively (Caps Lock, Shift).
 
@@ -13,6 +13,8 @@ export interface KeyCtx {
   dialogOpen: boolean;
   cardOpen: boolean;
   walkMode: boolean;
+  /** Ambient mode (P10-11): the chrome is hidden. */
+  ambient: boolean;
   selection: boolean;
 }
 
@@ -20,6 +22,7 @@ export type KeyAction =
   | { do: 'close-dialog' }
   | { do: 'close-card' }
   | { do: 'exit-walk' }
+  | { do: 'exit-ambient' }
   | { do: 'deselect' }
   | { do: 'camera-escape' }
   | { do: 'focus-search' }
@@ -30,6 +33,7 @@ export type KeyAction =
   | { do: 'next-waiting' }
   | { do: 'toggle-sidebar' }
   | { do: 'toggle-walk' }
+  | { do: 'toggle-ambient' }
   | { do: 'camera'; key: string }
   | { do: 'none' };
 
@@ -45,6 +49,7 @@ const SHORTCUTS: Record<string, KeyAction> = {
   j: { do: 'next-waiting' },
   l: { do: 'toggle-sidebar' },
   g: { do: 'toggle-walk' },
+  h: { do: 'toggle-ambient' },
 };
 
 /** The camera's keys (see `cameraKey` in render3d/camera.ts). */
@@ -55,6 +60,7 @@ export function routeKey(key: string, ctx: KeyCtx): KeyAction {
     if (ctx.dialogOpen) return { do: 'close-dialog' };
     if (ctx.cardOpen) return { do: 'close-card' };
     if (ctx.walkMode) return { do: 'exit-walk' };
+    if (ctx.ambient) return { do: 'exit-ambient' };
     if (ctx.selection) return { do: 'deselect' };
     return { do: 'camera-escape' };
   }

@@ -749,7 +749,14 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   - [ ] blinking (the faces are baked colour regions; needs eyelids or a morph, not done)
   - [ ] stride matching (walk speed against the clip's stride, not done)
 - [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`.
-- [ ] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip.
+- [x] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip. — done: the tokens
+  and dark mode (P10-02), the HUD (`ui/hud.ts`, `hud-model.ts`: Walk `G`, Next needs you `J` with a count in the
+  reserved alert hue only when somebody waits, Ambient `H`; 44 px chips, `aria-pressed`, sits above the activity
+  panel), ambient mode (hides the top bar, sidebar and activity panel; `H` or Esc restores), and the "Reconnecting…"
+  pill with the canvas desaturated while the stream is down. The help dialog lists G, H and J.
+  - [x] HUD chips, ambient mode, reconnecting state
+  - [ ] SVG sprite instead of emoji (the topbar, drawer and chips still use emoji; needs the icon set drawn)
+  - [ ] sidebar collapsed by default (it needs the owner's call on the first-run layout)
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
 - [x] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
   the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
@@ -764,10 +771,11 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   agent's action dropped), `arbiter.ts` (walk mode, 60 s idle timeout), `Sim.tickBoss` runs the Boss's steps through
   `runStep` outside `sim.chars`; `honesty.test.ts` extended (director, visits, walk mode, away, layout change mid-walk).
 - [x] **P10-15 Presence** (S) — page visibility and input; desktop idle time through the preload. — done: the model
-  (`presence.ts`, away after 5 min without input or a hidden page; the Boss fades at its desk); desktop idle time via
-  the preload deferred; the DOM listeners are in Task 13.
+  (`presence.ts`, away after 5 min without input or a hidden page; the Boss fades at its desk); the DOM listeners are
+  `ui/presence-dom.ts`; desktop idle time via the preload deferred.
 - [x] **P10-16 Interactive tie-in** (S) — approving, answering and messaging send the Boss to the agent. — done: model
-  and queue (`owner-actions.ts`, `sim.bossActions` drained into the director); the UI emits are in Task 13.
+  and queue (`owner-actions.ts`, `sim.bossActions` drained into the director); the UI emits (after a 2xx) are
+  `reportOwnerAction` in `ui/owner-actions.ts`, called by `ui/requests.ts` and `ui/compose.ts`.
 - [x] **P10-19 Day/night rework** (M, after P10-03) — done: `lightLevelsAt` with tested brightness floors
   (`core/daylight.ts`), a sunnier day, daylight in unlit rooms, a Night brightness setting, `npm run shot -- --golden`
   (four hours, a measured brightness floor each; CI); at night a lit room's floor lamps and ceiling fixtures cast warm
@@ -780,9 +788,15 @@ v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress
   `scene.ts` (`sunPosition`, about 55° at noon so shadows are long enough to see). Sunlight patches are not drawn: the
   windows are on the far walls and the sun shines from the camera's side, so the sun's real shadows give the light in
   rooms instead.
-- [ ] **P10-17 Walk mode** (M, in v0.2 scope, after P10-26) — opt-in click-to-walk (`G`, HUD button; `Esc` or 60 s idle hands back
-  to the director). No WASD, no perspective follow-cam. Core done (arbiter, `walk-mode` command, `Sim.tickBoss`); the
-  UI (key, ground click, HUD, toast) is Task 13.
+- [x] **P10-17 Walk mode** (M, in v0.2 scope, after P10-26) — opt-in click-to-walk (`G`, HUD button; `Esc` or 60 s idle hands back
+  to the director). No WASD, no perspective follow-cam. — done: core (arbiter, `walk-mode` command, `Sim.tickBoss`) and
+  the UI: `G` and the Walk chip (`aria-pressed`), a crosshair cursor, `world.groundTile` and a ground click dispatching
+  `go` (a blocked tile does nothing and shows no marker; a click on an agent still selects it), a ring marker that fades
+  after 1.5 s (`render3d/tile-marker.ts`), Esc ends walk mode before it clears the selection, a quiet "The Boss is back
+  on its own" toast on the 60 s timeout. `canWalk` keeps `G` silent with the Boss off or before the first snapshot.
+  Presence (`ui/presence-dom.ts`: visibility, pointer and key input) feeds `sim.tickBoss` through
+  `world.setPresence`; owner actions (`ui/owner-actions.ts`) are reported after a 2xx by the Allow, Deny, Answer and
+  message sends (P10-16 emits). `J` now also opens the waiting agent's request card.
 - [x] **P10-21 Housekeeping for v2** (S) — `assets-incoming/README.md` describes the real pack (`.gltf` + `.bin` +
   PNG), the asset pipeline reads `.gltf` folders, TASKS re-sliced — done: local sources `ubc-male`, `ubc-female`,
   `ubc-hair` in `scripts/assets/sources.ts` pin every file each `.gltf` references (SHA-256), `verifyLocal` in

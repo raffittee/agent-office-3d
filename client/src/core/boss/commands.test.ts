@@ -6,7 +6,7 @@ import { DEFAULT_WORLD_OPTIONS } from '../options';
 import { BLOCKED } from '../nav/grid';
 import type { Character } from '../sim/character';
 import { Sim } from '../sim/sim';
-import type { PlayerCommand } from './commands';
+import { canWalk, type PlayerCommand } from './commands';
 
 const START = Date.UTC(2026, 9, 26, 9, 0, 0);
 const STEP_MS = 100;
@@ -171,5 +171,23 @@ describe('commands never touch an agent (AC1 with commands dispatched)', () => {
     expect(refused).toBeGreaterThan(100);
     // the queue stays bounded: each command replaces the last
     expect(withBoss.boss!.ch.queue.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('canWalk (P10-17: G with nothing to walk does nothing)', () => {
+  it('needs the Boss on and a boss desk', () => {
+    expect(canWalk(officeSim(true))).toBe(true);
+    expect(canWalk(officeSim(false))).toBe(false);
+    // before the first snapshot there is no building to walk in
+    const empty = newSim();
+    empty.setBoss(true);
+    expect(canWalk(empty)).toBe(false);
+  });
+
+  it('G with nothing to walk changes nothing: the dispatch is not even made', () => {
+    const sim = officeSim(false);
+    expect(canWalk(sim)).toBe(false);
+    expect(sim.boss).toBeNull();
+    expect(sim.arbiter.control).toBe('director');
   });
 });

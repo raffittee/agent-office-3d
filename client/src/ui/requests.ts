@@ -10,6 +10,7 @@ import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { nextAnchor, placeCard, type AnchorState, type CloseReason, type Pin } from './card-anchor';
 import { button, el } from './dom';
+import { reportOwnerAction } from './owner-actions';
 
 export interface PendingRequest {
   agent: AgentInfo;
@@ -41,10 +42,20 @@ export function suggestionLabel(rules: readonly string[], destination: string): 
   return t('Always allow {0} ({1})', [rules.join(', '), where[destination] ?? destination]);
 }
 
-async function send(id: string, d: PermissionDecision): Promise<string | null> {
+/** What a decision means for the Boss: handing the request back to the terminal is not an action in the office. */
+export function ownerActionOf(d: PermissionDecision): 'approved' | 'denied' | 'answered' | null {
+  return d.behavior === 'allow' ? 'approved' : d.behavior === 'deny' ? 'denied' : d.behavior === 'answer' ? 'answered' : null;
+}
+
+async function send(id: string, agentId: string, d: PermissionDecision): Promise<string | null> {
   try {
     const res = await fetch(`/api/permissions/${encodeURIComponent(id)}/decision`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
-    if (res.ok) return null;
+    if (res.ok) {
+      // the server accepted it: the Boss may now walk over to this agent (never on a refusal, AC10)
+      const kind = ownerActionOf(d);
+      if (kind) reportOwnerAction(res, kind, agentId);
+      return null;
+    }
     const body = (await res.json().catch(() => ({}))) as { error?: string };
     return body.error ?? t('Could not send ({0})', [res.status]);
   } catch {
@@ -119,7 +130,7 @@ function card(item: PendingRequest, world: WorldApi): HTMLElement {
   const all: HTMLButtonElement[] = [];
   const act = (d: PermissionDecision) => async () => {
     for (const b of all) b.disabled = true;
-    const err = await send(req.id, d);
+    const err = await send(req.id, agent.id, d);
     if (err) {
       status.textContent = err;
       status.hidden = false;

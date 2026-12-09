@@ -23,6 +23,14 @@ the phase.
 - [ ] Look at the Boss's corner: [shots/p10-22-boss-corner-1330.png](shots/p10-22-boss-corner-1330.png),
   [shots/p10-23-boss-seated.png](shots/p10-23-boss-seated.png) (the "Boss" tag in the reception). In `npm run demo`,
   Settings → "Show the Boss" turns it off.
+- [ ] Walk the Boss and try the HUD (`npm run demo`, or your real sessions with `AGENT_OFFICE_INTERACTIVE=1`): **G**
+  toggles walk mode (the Walk chip, a crosshair cursor); click the floor and the Boss walks there, a ring marks the
+  tile; **Esc** (or 60 s without a key or click) hands it back; **H** hides the panels (H or Esc brings them back);
+  **J** goes to the next agent that needs you and opens its request card. Approve something from the card and the Boss
+  walks over to that agent (a refused approval sends nothing). Shots:
+  [walk](shots/p10-17-walk.png), [HUD](shots/p10-11-hud.png), [ambient](shots/p10-11-ambient.png),
+  [reconnecting](shots/p10-11-reconnecting.png). Judge: the chips' place above the activity panel (not quite "bottom
+  centre"), their 44 px height, and whether a click on a wall face sending the Boss to the floor behind it is fine.
 - [ ] Art direction round 1: judge `docs/progress/shots/p10-02-round1-*`. That's the four golden shots, the UI in light
   and dark, and Settings → Boss; the questions are in [docs/art-direction.md](../art-direction.md). The "needs you"
   colour is now magenta-pink `#cf2f8b`, no longer orange.
@@ -127,3 +135,10 @@ the phase.
   `docs/spikes/humans.md` is historical.
 - **Next (wave 4):** P10-17 walk mode + Boss step runner, P10-14 trimmed director, P10-15 presence, P10-16 interactive
   tie-in, P10-11 HUD-first UI. Then wave 5: P10-25 visitor seams, P10-18 perf and close, `v0.2` release notes.
+
+### 2026-12-09 14:20
+
+- **Wave 4, Task 13 (P10-17 UI, P10-16 emits, P10-11 HUD) done on `phase-10`:** `G` walk mode with click-to-walk and a
+  fading tile ring, `H` ambient mode, `J` opens the card, the HUD chips, the "Reconnecting…" pill, presence listeners and
+  the owner-action emits (after a 2xx only). With Task 12 this completes P10-14..17 and P10-11 (two sub-items open:
+  SVG sprite icons, sidebar collapsed by default).

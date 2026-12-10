@@ -890,7 +890,16 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   now `parted-beard`. Shot: `docs/progress/shots/p10-30-beards.png`.
   Review fix: the buzzed cuts (`Hair_Buzzed*`, thin caps) are no longer decimated (`keepWhole`), so no skin shows through
   the crown; the body takes a slightly bigger cut to stay at 6,000 triangles. Shot: `p10-30-buzzed-fixed.png`. The jagged
-  neckline stays a known issue (`docs/spikes/humans.md`).
+  neckline stays a known issue (`docs/spikes/humans.md`; fixed in P10-36).
+- [x] **P10-36 Smooth neckline** (S) — the skin/shirt edge at the neck (and the shirt hem, wrists and ankles) is a smooth
+  line at the closest zoom, within the budget.
+  Done: the sawtooth came from deciding regions per vertex and per triangle (not from decimation), so `bakeTextureRegions`
+  now keeps each body vertex's weight per region and `splitByRegion` cuts the triangles along the contour where two regions'
+  weights are equal (`cutAtContours`, `appendEdgeVertices` in `scripts/assets/pipeline.ts`); no shader change, no border
+  locking needed. Hands and fingers are skin by joint (a dark texel left a patch on a finger). All seven human GLBs rebuilt:
+  5,994 to 5,998 triangles, 23 joints, 1 draw call, 150 to 158 KB; the corner turn at the neck is at most 54 degrees (was
+  147), at the hem 36 (was 144), asserted on the committed models in `test/assets.test.ts`. Shots:
+  `docs/progress/shots/p10-36-*.png`. Notes: `docs/spikes/humans.md`.
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

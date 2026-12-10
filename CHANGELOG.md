@@ -13,7 +13,8 @@ A new look, people instead of robots, and you in the office: the Boss.
   retargeted onto them. They blink every few seconds (not with reduced motion; asleep, the eyes stay closed), and their
   legs follow the speed they really walk at, so feet don't skate. Because there is one more male hairstyle, some
   existing agents get a different hairstyle after upgrading. Settings → Characters
-  brings back the robots or the simple shapes (`?robots=1` forces the robot).
+  brings back the robots or the simple shapes (`?robots=1` forces the robot). Where the skin meets the shirt (neck,
+  wrists) and the shirt meets the trousers, the edge is a smooth line, not a sawtooth, even at the closest zoom.
 - **The Boss is you.** A corner office in the reception with a character who sits at the desk. Settings → Boss sets its
   name, outfit and hair (saved on the server in `profile.json`, so every browser and the desktop app share it).
   - **A director with rules.** After you approve, deny, answer or message something from the office (and the server

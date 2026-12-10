@@ -125,10 +125,26 @@ Screenshots: [`humans/office-30-human-6k.png`](humans/office-30-human-6k.png),
   they opened skin-coloured holes in the crown, which read as bald spots at close zoom. The build now leaves those parts whole
   (`keepWhole` in `scripts/assets/sources.ts`) and the body takes a slightly bigger cut to stay at 6,000 triangles
   ([`p10-30-buzzed-fixed.png`](../progress/shots/p10-30-buzzed-fixed.png), before and after).
-- **Jagged neckline (open).** The skin/shirt boundary on the neck is a sawtooth, visible only at the closest zoom. It comes from
-  the source mesh's triangulation and from decimation, which ignores the region of a vertex. Tried and dropped: classifying the
-  region by summed joint weights (same sawtooth, wider skin wedge on the shoulders) and locking the borders in the simplifier
-  (no effect: the body is one primitive). A real fix means a smooth cut in the shader or simplifying with attributes; not cheap.
+- **Jagged neckline (fixed, P10-36).** The skin/shirt boundary on the neck was a sawtooth, visible at the closest zoom, and the
+  shirt hem, wrists and ankles had the same teeth (the first reading, "decimation ignores the region of a vertex", was wrong).
+  Root cause, measured: a build at 14,900 triangles (barely decimated) had the same teeth. Regions were decided per vertex
+  (the dominant joint, `neck_` vs `spine_`) and then per triangle, so a region edge could only run along mesh edges, and the
+  pack's neck is a strip of long thin triangles whose vertex rows don't line up: the boundary zigzagged from row to row, turning
+  by up to 147 degrees at a corner. The two earlier attempts could not work for the same reason (summed weights still decide a
+  vertex's whole region; locking borders in the simplifier protects edges that were already jagged).
+  **Fix:** `bakeTextureRegions` keeps, for each body vertex, how much of each region it belongs to (the summed weights of the
+  joints each region owns), and `splitByRegion` now cuts the triangles where two regions meet along the contour where their
+  memberships are equal (`cutAtContours`: a vertex on each such edge where the memberships cross, the triangle split on the
+  line through them, joints and weights merged for the new vertices; three regions meeting get a triangle per corner and a
+  middle one, so there are no cracks). Each triangle is still one flat region, so the shader, the masks and the "no triangle
+  mixes slots" test are unchanged. The cut adds about 600 triangles before decimation (16,219 instead of 15,619 on `human-m-parted`) and meshopt
+  then takes them out like any others: 5,994 to 5,998 triangles per character, 23 joints, 1 draw call, 150 to 158 KB (was
+  155 to 159), and nothing in the shader changed. **No border locking was needed**: after decimation the neck is still a smooth
+  curve, because the new edge runs through vertices on a smooth contour (turning at most 54 degrees at a corner, from 147; the hem
+  at most 36, from 144). `test/assets.test.ts` measures this on the committed models. The same change fixed the shirt hem, the
+  wrists and the ankles; shots: `docs/progress/shots/p10-36-*.png`.
+  Also in P10-36: the hands and fingers are skin by joint, like the head. A dark texel on the male hand used to snap to the
+  trouser colour and left a dark patch on a finger (the teeth had made it look like three spikes).
 
 ## Not measured here
 

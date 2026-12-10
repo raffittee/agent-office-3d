@@ -73,6 +73,9 @@ describe('units and camera', () => {
   it('caps the device pixel ratio by quality', () => {
     expect(cappedDpr(3, 'medium')).toBe(1.5);
     expect(cappedDpr(3, 'high')).toBe(2);
+    // while the post-processing chain draws, high holds several full-size half-float targets (P10-04)
+    expect(cappedDpr(3, 'high', true)).toBe(1.5);
+    expect(cappedDpr(1, 'high', true)).toBe(1);
     expect(cappedDpr(2, 'low')).toBe(1);
     expect(cappedDpr(0, 'medium')).toBe(1);
   });

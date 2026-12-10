@@ -1,6 +1,6 @@
 # Agent Office — guide for AI agents
 
-> **Status: Phases 0–9 done (Phase 9: the Windows desktop app and widget; macOS and Linux builds are P9-11, later), v0.1.0 prepared (pending on the user's machine: a live Gemini CLI check, the frame-rate checks, the Claude usage tap, a look and listen at Phase 6, the Phase 7 hook and plugin on a real session, Docker against real agent folders, and the desktop app on a real desktop: widget, tray, notifications). Phase 10 (v0.2: people, the Boss, walk mode, the HUD, privacy settings) is built on branch `phase-10` and the v0.2.0 release documents are prepared (CHANGELOG, ADRs 0010 to 0012, `docs/perf.md`); `npm run release -- 0.2.0`, the tag and the merge to `main` wait for the owner's review of the look and of the frame rates on a real GPU. Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md) and [the v2 design](docs/superpowers/specs/2026-12-09-virtual-world-v2-design.md). Moved after v0.2: P10-04 (post-fx) and P10-10 (theme refresh).** The phased plan lives in [TASKS.md](TASKS.md).
+> **Status: Phases 0–9 done (Phase 9: the Windows desktop app and widget; macOS and Linux builds are P9-11, later), v0.1.0 prepared (pending on the user's machine: a live Gemini CLI check, the frame-rate checks, the Claude usage tap, a look and listen at Phase 6, the Phase 7 hook and plugin on a real session, Docker against real agent folders, and the desktop app on a real desktop: widget, tray, notifications). Phase 10 (v0.2: people, the Boss, walk mode, the HUD, privacy settings) is built on branch `phase-10` and the v0.2.0 release documents are prepared (CHANGELOG, ADRs 0010 to 0012, `docs/perf.md`); `npm run release -- 0.2.0`, the tag and the merge to `main` wait for the owner's review of the look and of the frame rates on a real GPU. Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md) and [the v2 design](docs/superpowers/specs/2026-12-09-virtual-world-v2-design.md). Moved after v0.2: P10-04 (post-fx, now built on branch `feat/p10-04-postfx`, pending the owner's look at it on a real GPU) and P10-10 (theme refresh).** The phased plan lives in [TASKS.md](TASKS.md).
 > Provider facts: [docs/providers/](docs/providers/). Decisions: [docs/adr/](docs/adr/). Spike results:
 > [docs/spikes/](docs/spikes/).
 
@@ -228,7 +228,8 @@ Source of truth: [`shared/theme.ts`](shared/theme.ts) (P4-01; types, validator, 
 - Themes never change paths, spots or behaviors. Layout templates differ in arrangement (walls and partitions), but
   each one must produce the same spots (`client/src/core/layout/templates.test.ts`). A live theme switch calls
   `Sim.restyle()`, which keeps every agent's desk and errand.
-- `postfx` is validated but not drawn in v1 (performance budget).
+- `postfx` is drawn on the `high` tier only (P10-04: GTAO, bloom and SMAA, loaded on demand; `core/postfx.ts` decides,
+  `render3d/postfx.ts` draws); `low` and `medium` ignore it. See [ADR 0009](docs/adr/0009-rendering-tiers-and-light.md).
 
 ## Provider notes
 

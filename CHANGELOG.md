@@ -15,7 +15,8 @@ A new look, people instead of robots, and you in the office: the Boss.
   existing agents get a different hairstyle after upgrading. Settings → Characters
   brings back the robots or the simple shapes (`?robots=1` forces the robot).
 - **The Boss is you.** A corner office in the reception with a character who sits at the desk. Settings → Boss sets its
-  name, outfit and hair (saved on the server in `profile.json`, so every browser and the desktop app share it).
+  name, body (male or female), hairstyle, outfit and hair colour (saved on the server in `profile.json`, so every browser
+  and the desktop app share it). A Boss saved before the body existed stays male.
   - **A director with rules.** After you approve, deny, answer or message something from the office (and the server
     accepted it), the Boss walks over to that agent. It also checks in on an agent that is waiting, goes for coffee
     after a long quiet spell, and fades away when you step away from the screen. At most six errands an hour, and it
@@ -72,7 +73,7 @@ A new look, people instead of robots, and you in the office: the Boss.
   Startup's neon moved from pink to violet so that the only pink in an office is an agent that needs you.
 - Post-fx on the highest graphics tier is planned for a later release.
 - The widget in the desktop app is still a status view: the Boss and walk mode are in the full window only.
-- The Boss always looks male for now, and uses the page's own activity (not the system idle time) to know you are away.
+- The Boss uses the page's own activity (not the system idle time) to know you are away.
 
 ## 0.1.0 — 2026-10-25
 

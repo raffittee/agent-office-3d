@@ -4,7 +4,7 @@ import { defaultProfile, type Profile } from '../../../shared/profile';
 import { loadProfile, PROFILE_CACHE_KEY, saveProfile, type ProfileDeps } from './profile';
 
 const OWNER = '6f1c2b9e-1d2a-4c3b-8e4f-5a6b7c8d9e0f';
-const SERVER: Profile = { v: 1, ownerId: OWNER, name: 'Rafi', look: { skin: 1, hair: 2, hairColor: '#4a3426', outfit: '#5b7f5c', accessory: 0 } };
+const SERVER: Profile = { v: 1, ownerId: OWNER, name: 'Rafi', look: { body: 'm', skin: 1, hair: 2, hairColor: '#4a3426', outfit: '#5b7f5c', accessory: 0 } };
 
 interface Call {
   url: string;
@@ -75,6 +75,21 @@ describe('loadProfile()', () => {
     expect(await loadProfile(deps(() => Promise.reject(new Error('offline')), bad))).toEqual(defaultProfile('local'));
   });
 
+  it('a profile cached before the Boss had a body (P10-35) still loads, as the male body', async () => {
+    const { body: _b, ...legacyLook } = SERVER.look;
+    const storage = fakeStorage({ [PROFILE_CACHE_KEY]: JSON.stringify({ ...SERVER, look: legacyLook }) });
+    expect(await loadProfile(deps(() => Promise.reject(new Error('offline')), storage))).toEqual(SERVER);
+    // and the server's own legacy reply too
+    expect(await loadProfile(deps(() => json(200, { profile: { ...SERVER, look: legacyLook }, repaired: false })))).toEqual(SERVER);
+  });
+
+  it('keeps a female Boss from the server and from the cache', async () => {
+    const female: Profile = { ...SERVER, look: { ...SERVER.look, body: 'f', hair: 1 } };
+    expect(await loadProfile(deps(() => json(200, { profile: female, repaired: false })))).toEqual(female);
+    const storage = fakeStorage({ [PROFILE_CACHE_KEY]: JSON.stringify(female) });
+    expect(await loadProfile(deps(() => Promise.reject(new Error('offline')), storage))).toEqual(female);
+  });
+
   it('works without storage (private mode)', async () => {
     const d: ProfileDeps = { fetch: (async () => json(200, { profile: SERVER })) as unknown as typeof fetch, storage: null };
     expect(await loadProfile(d)).toEqual(SERVER);
@@ -94,6 +109,13 @@ describe('saveProfile()', () => {
     expect(body).toEqual({ v: 1, name: 'Rafi', look: SERVER.look });
     expect(body.ownerId).toBeUndefined();
     expect(JSON.parse(d.storage.m.get(PROFILE_CACHE_KEY)!)).toEqual(SERVER);
+  });
+
+  it('sends the body with the look, so the female Boss is saved', async () => {
+    const female: Profile = { ...SERVER, look: { ...SERVER.look, body: 'f', hair: 2 } };
+    const d = deps(() => json(200, { profile: female }));
+    expect(await saveProfile(female, d)).toEqual(female);
+    expect(JSON.parse(String(d.calls[0]!.init?.body)).look).toMatchObject({ body: 'f', hair: 2 });
   });
 
   it("rejects with the server's error message on a 4xx and leaves the cache alone", async () => {

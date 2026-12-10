@@ -923,6 +923,15 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   replaced, or an agent that left closes the card in the same snapshot, with the right note, and the card goes back to the panel. Checked
   against a mutation (the snapshot handler disabled makes six tests fail).
 
+- [x] **P10-35 A selectable Boss body** (S) — the Boss can be the male or the female body (it was always male).
+  Done: `BossLook.body: 'm' | 'f'` in `shared/profile.ts` (additive: a stored or cached profile without it reads as `'m'`, and every validated
+  look carries it; the hair style is the body's own, 0 to 3 male and 0 to 2 female, and the validator says which); `bossAppearance` maps the
+  look onto `human-m-*` or `human-f-{buns,long,buzzed}` and clamps inside the body's styles; Settings → Boss has Body and Hairstyle selects
+  (`ui/dialogs.ts`, `ui/boss-look.ts`: `withBody` keeps the style number when the new body has it); `server/profile.ts` needed no change (it
+  validates through `validateProfile`) and `net/profile.ts` caches and sends the look as it is. The Boss still never enters per-agent state
+  (`core/boss/honesty.test.ts` passes). Tests: validator, migration (server file, client cache, PUT without the field), appearance mapping,
+  editor choices, the profile round trip.
+
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at
 `medium` at most 300 draw calls for 30 agents and 15 rooms in CI and

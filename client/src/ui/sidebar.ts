@@ -6,19 +6,24 @@ import { providerShape, shapeGlyph } from '../a11y';
 import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { displayRoomName, displayRoomPath } from '../core/display-names';
-import { button, el } from './dom';
-import { providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
+import { el, iconButton, lineNodes, prefs } from './dom';
+import { icon } from './icons';
+import { sidebarCollapsedInitially } from './layout-prefs';
+import { agentLine, agentLineText, providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
+
+/** The localStorage key (under the app prefix) of the user's own collapse choice. */
+const SIDEBAR_PREF = 'sidebar';
 
 export interface Sidebar {
   el: HTMLElement;
   focusSearch(): void;
-  /** Collapse or expand the list (the ▾ button; `L`). */
+  /** Collapse or expand the list (the chevron button; `L`). */
   toggle(): void;
   /** Width covered on screen (for the camera's free area). */
   width(): number;
 }
 
-export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
+export function createSidebar(store: OfficeStore, world: WorldApi, onLayout: () => void = () => {}): Sidebar {
   const root = el('aside', 'ui-sidebar');
   root.setAttribute('aria-label', t('Rooms and agents'));
   const head = el('div', 'ui-side-head');
@@ -26,18 +31,25 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   search.type = 'search';
   search.placeholder = t('Search agents, rooms… ( / )');
   search.setAttribute('aria-label', t('Search agents and rooms'));
-  let collapsed = false;
-  const collapse = () => {
-    collapsed = !collapsed;
+  // a saved choice wins; on a first run the list starts collapsed in a narrow window (P10-32)
+  let collapsed = sidebarCollapsedInitially(prefs.get<{ collapsed?: boolean }>(SIDEBAR_PREF, {}).collapsed, innerWidth);
+  const showCollapsed = () => {
     root.classList.toggle('collapsed', collapsed);
-    toggle.textContent = collapsed ? '▸' : '▾';
+    toggle.replaceChildren(icon(collapsed ? 'chevron-right' : 'chevron-down', { size: 18 }));
     const label = collapsed ? t('Expand the list (L)') : t('Collapse the list (L)');
     toggle.title = label;
     toggle.setAttribute('aria-label', label);
     toggle.setAttribute('aria-expanded', String(!collapsed));
   };
-  const toggle = button('▾', t('Collapse the list (L)'), collapse);
-  toggle.setAttribute('aria-expanded', 'true');
+  // the button and `L`: the user's choice, which is saved (the automatic first-run choice is not)
+  const collapse = () => {
+    collapsed = !collapsed;
+    showCollapsed();
+    prefs.set(SIDEBAR_PREF, { collapsed });
+    onLayout();
+  };
+  const toggle = iconButton('chevron-down', t('Collapse the list (L)'), collapse);
+  showCollapsed();
   head.append(search, toggle);
   const chips = el('div', 'ui-chips');
   const body = el('div', 'ui-side-body');
@@ -183,7 +195,8 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
         const row = rowFor(a.id);
         usedRows.add(a.id);
         const meta = providerMeta(snap, a.provider);
-        const line = a.status === 'waiting' ? `✋ ${a.waitingFor ?? t('needs you')}` : a.activity ? `${a.activity.icon} ${a.activity.text}` : statusLabel(a.status);
+        const al = agentLine(a);
+        const line = agentLineText(al);
         const selected = sel?.type === 'agent' && sel.id === a.id;
         const key = `${a.name}|${a.status}|${line}|${meta.label}|${meta.color}|${depth}|${selected}`;
         if (key !== row.key) {
@@ -193,11 +206,11 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
           row.dot.style.background = STATUS_COLORS[a.status];
           row.dot.title = statusLabel(a.status);
           row.name.textContent = a.name;
-          row.line.textContent = line;
+          row.line.replaceChildren(...lineNodes(al));
           row.badge.textContent = `${shapeGlyph(a.provider)} ${meta.label}`;
           row.badge.style.background = meta.color;
           // one sentence for screen readers instead of the row's pieces
-          row.el.setAttribute('aria-label', t('{0}, {1}, {2}: {3}', [a.name, meta.label, statusLabel(a.status), line]));
+          row.el.setAttribute('aria-label', t('{0}, {1}, {2}: {3}', [a.name, meta.label, statusLabel(a.status), al.text]));
           row.el.setAttribute('aria-pressed', String(selected));
         }
         kids.push(row.el);
@@ -241,6 +254,7 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
     el: root,
     focusSearch: () => search.focus(),
     toggle: collapse,
-    width: () => (root.offsetParent ? root.getBoundingClientRect().right + 8 : 0),
+    // a collapsed list is only its search row: the office may use the room under it
+    width: () => (root.offsetParent && !collapsed ? root.getBoundingClientRect().right + 8 : 0),
   };
 }

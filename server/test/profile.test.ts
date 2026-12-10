@@ -19,7 +19,7 @@ setQuiet(true);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const OTHER = '11111111-2222-4333-8444-555555555555';
-const look = { skin: 1, hair: 2, hairColor: '#112233', outfit: '#445566', accessory: 0 };
+const look = { body: 'm' as const, skin: 1, hair: 2, hairColor: '#112233', outfit: '#445566', accessory: 0 };
 
 describe('ProfileStore', () => {
   let tmp: ReturnType<typeof tempDir>;
@@ -64,6 +64,28 @@ describe('ProfileStore', () => {
     // The owner id stays stable while the file is broken, and the hand-edited file isn't overwritten by a read.
     expect(store.read().profile.ownerId).toBe(profile.ownerId);
     expect(readFileSync(file, 'utf8')).toBe(content);
+  });
+
+  it('a profile.json from before the Boss had a body (P10-35) reads as the male body, not as corrupt, and is not rewritten', () => {
+    const { body: _b, ...legacy } = look;
+    const content = JSON.stringify({ v: 1, ownerId: OTHER, name: 'Rafi', look: legacy });
+    writeFileSync(join(tmp.dir, 'profile.json'), content);
+    const store = new ProfileStore(tmp.dir);
+    expect(store.read()).toEqual({ profile: { v: 1, ownerId: OTHER, name: 'Rafi', look: { ...look, body: 'm' } }, repaired: false });
+    expect(readFileSync(join(tmp.dir, 'profile.json'), 'utf8')).toBe(content);
+    // the next save writes the field
+    store.write({ ...store.read().profile, name: 'Rafi 2' });
+    expect(JSON.parse(readFileSync(join(tmp.dir, 'profile.json'), 'utf8')).look.body).toBe('m');
+  });
+
+  it('a stored female Boss survives a restart; a female hair past her three styles reads as corrupt', () => {
+    const store = new ProfileStore(tmp.dir);
+    const { profile } = store.read();
+    const female = { ...profile, name: 'Rafi', look: { ...look, body: 'f' as const, hair: 2 } };
+    store.write(female);
+    expect(new ProfileStore(tmp.dir).read()).toEqual({ profile: female, repaired: false });
+    writeFileSync(join(tmp.dir, 'profile.json'), JSON.stringify({ ...female, look: { ...female.look, hair: 3 } }));
+    expect(new ProfileStore(tmp.dir).read().repaired).toBe(true);
   });
 
   it('a corrupt file keeps its valid ownerId', () => {
@@ -239,6 +261,19 @@ describe('/api/profile', () => {
     expect(readdirSync(tmp.dir)).toEqual(['profile.json']);
   });
 
+  it('a PUT with the female body is stored and served back; an old client that omits the body means male (P10-35)', async () => {
+    const { profile } = store.read();
+    const female = { ...profile, name: 'Rafi', look: { ...look, body: 'f' as const, hair: 1 } };
+    const res = await request('PUT', JSON.stringify(female));
+    expect(res.status).toBe(200);
+    expect(res.json).toEqual({ profile: female });
+    expect((await request('GET', undefined, {})).json).toMatchObject({ profile: { look: { body: 'f', hair: 1 } }, repaired: false });
+    const { body: _b, ...oldLook } = female.look;
+    const res2 = await request('PUT', JSON.stringify({ v: 1, name: 'Rafi', look: oldLook }));
+    expect(res2.status).toBe(200);
+    expect(JSON.parse(current()).look.body).toBe('m');
+  });
+
   it('a PUT changing ownerId keeps the stored one (and may omit it)', async () => {
     const { profile } = store.read();
     const res = await request('PUT', JSON.stringify({ ...profile, ownerId: OTHER, name: 'Rafi' }));
@@ -265,6 +300,8 @@ describe('/api/profile', () => {
     ['a name over 32 characters', JSON.stringify({ v: 1, name: 'x'.repeat(33), look })],
     ['a non-hex colour', JSON.stringify({ v: 1, name: 'Rafi', look: { ...look, outfit: 'blue' } })],
     ['an unknown field', JSON.stringify({ v: 1, name: 'Rafi', look, email: 'me@example.com' })],
+    ['an unknown body', JSON.stringify({ v: 1, name: 'Rafi', look: { ...look, body: 'x' } })],
+    ['a female hair style that does not exist', JSON.stringify({ v: 1, name: 'Rafi', look: { ...look, body: 'f', hair: 3 } })],
     ['an array', '[]'],
     ['a name with a zero-width space', JSON.stringify({ v: 1, name: 'Ra​fi', look })],
     ['a name that is only zero-width characters', JSON.stringify({ v: 1, name: '​​', look })],

@@ -774,8 +774,8 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   panel), ambient mode (hides the top bar, sidebar and activity panel; `H` or Esc restores), and the "Reconnecting…"
   pill with the canvas desaturated while the stream is down. The help dialog lists G, H and J.
   - [x] HUD chips, ambient mode, reconnecting state
-  - [ ] SVG sprite instead of emoji (the topbar, drawer and chips still use emoji; needs the icon set drawn)
-  - [ ] sidebar collapsed by default (it needs the owner's call on the first-run layout)
+  - [x] SVG icons instead of emoji (P10-31: `ui/icon-set.ts`, `ui/icons.ts`)
+  - [x] sidebar collapsed on a first run in a narrow window (P10-32; the owner pre-approved the team's recommendation)
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
 - [x] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
   the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
@@ -900,6 +900,46 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   5,994 to 5,998 triangles, 23 joints, 1 draw call, 150 to 158 KB; the corner turn at the neck is at most 54 degrees (was
   147), at the hem 36 (was 144), asserted on the committed models in `test/assets.test.ts`. Shots:
   `docs/progress/shots/p10-36-*.png`. Notes: `docs/spikes/humans.md`.
+- [x] **P10-31 SVG icon set** (S) — the top bar, drawer, desktop shell, request card and conversation view no longer use emoji.
+  Done: `client/src/ui/icon-set.ts` (24 stroke icons on a 24 px grid, `currentColor`, `iconMarkup`; pure) and `ui/icons.ts` (`icon()` builds the
+  element, `aria-hidden` unless it has a `label`); `dom.ts` gained `iconButton`, `iconText`, `iconLabelButton` and `lineNodes`; `model.ts` gained
+  `agentLine` (the hand icon replaces the "needs you" emoji in the sidebar, the hover tip and the drawer). Kept on purpose: the server's activity
+  icons (`ActivityDescription.icon`, content from the tool table, not chrome), the provider shape glyphs (a colour-blind cue) and the typographic
+  marks `· … × ✓ ›`. Tests: `ui/icons.test.ts` (every icon is valid SVG that takes `currentColor`), `test/ui-icons.test.ts` (every icon a call
+  site asks for exists, none is unused, no pictograph is left in `client/src/ui`).
+- [x] **P10-32 Sidebar default** (XS) — on a first run (nothing saved) the sidebar starts collapsed when the window is narrower than
+  1100 px and open otherwise; a saved choice always wins.
+  Done: `ui/layout-prefs.ts` (`sidebarCollapsedInitially`, pure, `layout-prefs.test.ts`); `ui/sidebar.ts` reads and saves the user's own
+  toggle under `agent-office:sidebar` (the automatic choice is not saved). Documented in `docs/art-direction.md`, the README and the 0.2.0
+  CHANGELOG.
+
+- [x] **P10-33 Layout at about 700 and 1280 px** (S) — the usage pill no longer wraps at 1280 px, and the panels keep their proportions in a
+  narrow window.
+  Done in `ui/ui.css` (plus `ui/panels.ts`, `sidebar.ts`, `index.ts`): the usage strip is one line that gives way before the counters (the
+  5-hour window only below 1500 px, the percentage alone below 1100 px; the tooltip keeps everything); the counters' words and the
+  connection text become visually hidden (not removed) in narrow windows; the top bar height is `--topbar-h` (56 px and 44 px buttons on touch
+  screens) and the panels below it follow it, and so does the camera's top inset; a collapsed list is only its search row, gives its width
+  back to the camera and lets the activity panel and the HUD sit at the left edge; at 761 to 1100 px the list and the details are slimmer;
+  at 760 px and below the list hides while the details sheet is open (they used to overlap); the activity panel is at most 260 px tall.
+  `scripts/shot.mjs` gained `--viewport WxH` and `--dialogs`. Tests: `test/ui-layout.test.ts`. Shots: `docs/progress/shots/p10-33-before-*.png`
+  and `p10-33-after-*.png` (700x800, 1280x720, and 1000x700 after).
+
+- [x] **P10-34 DOM test for the request card** (S) — acceptance criteria AC5 and AC6 of the v2 design, at DOM level.
+  Done: `ui/request-card.test.ts` (19 tests) drives the real `createRequests` and `createAnchoredCard` and the real `OfficeStore` (fed by a fake
+  event stream) over `ui/test-dom.ts`, a small fake DOM written for it (the repo has no jsdom or happy-dom and gains none). AC5: the card in the
+  Requests panel and the one next to the agent are the same element with the same request id (moved, never cloned), only one set of buttons
+  exists, the dialog takes the focus (not a button), and nothing is sent until Allow or Deny is pressed. AC6: a request answered elsewhere,
+  replaced, or an agent that left closes the card in the same snapshot, with the right note, and the card goes back to the panel. Checked
+  against a mutation (the snapshot handler disabled makes six tests fail).
+
+- [x] **P10-35 A selectable Boss body** (S) — the Boss can be the male or the female body (it was always male).
+  Done: `BossLook.body: 'm' | 'f'` in `shared/profile.ts` (additive: a stored or cached profile without it reads as `'m'`, and every validated
+  look carries it; the hair style is the body's own, 0 to 3 male and 0 to 2 female, and the validator says which); `bossAppearance` maps the
+  look onto `human-m-*` or `human-f-{buns,long,buzzed}` and clamps inside the body's styles; Settings → Boss has Body and Hairstyle selects
+  (`ui/dialogs.ts`, `ui/boss-look.ts`: `withBody` keeps the style number when the new body has it); `server/profile.ts` needed no change (it
+  validates through `validateProfile`) and `net/profile.ts` caches and sends the look as it is. The Boss still never enters per-agent state
+  (`core/boss/honesty.test.ts` passes). Tests: validator, migration (server file, client cache, PUT without the field), appearance mapping,
+  editor choices, the profile round trip.
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

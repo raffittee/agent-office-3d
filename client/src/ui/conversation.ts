@@ -4,7 +4,7 @@
 import { t } from '../../../shared/i18n';
 import type { ConversationEntry, ConversationPage, RecentSession } from '../../../shared/protocol';
 import { modal } from './dialogs';
-import { button, el } from './dom';
+import { button, el, iconText } from './dom';
 import { ago } from './model';
 
 /** How often an open live view refreshes. */
@@ -61,17 +61,20 @@ export function renderEntries(entries: readonly ConversationEntry[]): HTMLElemen
         break;
       case 'thinking': {
         if (!e.text) {
-          rows.push(el('div', 'ui-conv-thinking', t('✻ Thinking…')));
+          rows.push(iconText('sparkle', t('Thinking…'), 'ui-conv-thinking ui-icon-text'));
           break;
         }
         const d = el('details', 'ui-conv-thinking');
-        d.append(el('summary', '', t('✻ Thinking')), pre(e.text));
+        const sum = el('summary');
+        sum.append(iconText('sparkle', t('Thinking')));
+        d.append(sum, pre(e.text));
         rows.push(d);
         break;
       }
       case 'tool': {
         const row = el('div', 'ui-conv-tool');
-        const head = el('div', 'ui-conv-title', `● ${e.title}`);
+        const head = el('div', 'ui-conv-title');
+        head.append(el('i', 'ui-conv-bullet'), e.title);
         row.append(head);
         if (e.input && e.input !== e.title) {
           const d = el('details');

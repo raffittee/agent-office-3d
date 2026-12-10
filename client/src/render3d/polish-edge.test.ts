@@ -77,7 +77,7 @@ describe('StrideTracker edge cases', () => {
 
 describe('the Boss across the P10-30 hair table change', () => {
   const models = humanModels();
-  const look = (hair: number) => ({ skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 });
+  const look = (hair: number) => ({ body: 'm' as const, skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 });
 
   it('a saved hair 0, 1, 2 or 3 maps to a male model that exists', () => {
     for (const h of [0, 1, 2, 3]) expect(models).toContain(bossAppearance(look(h), models).model);

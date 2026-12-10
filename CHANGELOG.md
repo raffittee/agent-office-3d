@@ -16,7 +16,8 @@ A new look, people instead of robots, and you in the office: the Boss.
   brings back the robots or the simple shapes (`?robots=1` forces the robot). Where the skin meets the shirt (neck,
   wrists) and the shirt meets the trousers, the edge is a smooth line, not a sawtooth, even at the closest zoom.
 - **The Boss is you.** A corner office in the reception with a character who sits at the desk. Settings → Boss sets its
-  name, outfit and hair (saved on the server in `profile.json`, so every browser and the desktop app share it).
+  name, body (male or female), hairstyle, outfit and hair colour (saved on the server in `profile.json`, so every browser
+  and the desktop app share it). A Boss saved before the body existed stays male.
   - **A director with rules.** After you approve, deny, answer or message something from the office (and the server
     accepted it), the Boss walks over to that agent. It also checks in on an agent that is waiting, goes for coffee
     after a long quiet spell, and fades away when you step away from the screen. At most six errands an hour, and it
@@ -34,6 +35,14 @@ A new look, people instead of robots, and you in the office: the Boss.
 - **Ambient mode.** `H` hides the panels so you can just watch; `H` or Esc brings them back.
 - **Light and colour.** A clay-day and lamplight-night palette from one set of tokens, and a "needs you" colour
   (magenta-pink) that nothing else uses.
+- **Icons, not emoji.** The top bar, the details, the request card and the desktop widget bar use one set of line
+  icons that follow the light and dark palettes. (The little icon the agents send with each tool call is theirs, and
+  stays.)
+- **The list fits the window.** On a first run the sidebar starts collapsed in a window narrower than 1100 px and open
+  otherwise. Collapse or expand it yourself (the chevron, or `L`) and that choice is kept.
+- **Fits narrow windows.** The plan-usage strip stays on one line (the 5-hour window only on narrower windows; the
+  tooltip has the rest), the details sheet no longer lands on top of the list on a phone-sized window, and on a touch
+  screen the buttons and rows are at least 44 px.
 - **Keyboard.** New: `J` (next agent that needs you), `L` (collapse the list), `G` (walk mode), `H` (ambient mode).
   Esc closes one layer per press: dialog, request card, walk mode, ambient mode, then the selection. Keys typed into a
   field or a dialog no longer reach the office.
@@ -60,13 +69,12 @@ A new look, people instead of robots, and you in the office: the Boss.
 - **Needs your GPU.** The 60 fps check was done in software rendering only. Open `/?stats=1` on your machine
   (`&robots=1` to compare with the robot).
 - A blink is faint at the closest office zoom on dark skin and not visible in the overview.
-- The panels still use emoji, not an icon set, and the sidebar starts open.
 - **The five themes were refreshed** for the new light and the people (Cozy Cabin, Industrial Loft, Startup and
   Traditional Office in particular: lighter, warmer, with their own brightness floors in the golden-shot checks).
   Startup's neon moved from pink to violet so that the only pink in an office is an agent that needs you.
 - Post-fx on the highest graphics tier is planned for a later release.
 - The widget in the desktop app is still a status view: the Boss and walk mode are in the full window only.
-- The Boss always looks male for now, and uses the page's own activity (not the system idle time) to know you are away.
+- The Boss uses the page's own activity (not the system idle time) to know you are away.
 
 ## 0.1.0 — 2026-10-25
 

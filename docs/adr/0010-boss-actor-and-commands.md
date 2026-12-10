@@ -75,4 +75,5 @@ behavior, never data.
   code change.
 - A second kind of actor (a visitor, [ADR 0012](0012-visitors-non-goals.md)) would be another field next to
   `sim.boss`, with its own honesty test copied from this one.
-- The Boss is male-looking (its look has no body field) and has no blink or stride matching yet.
+- The Boss was male-looking when this was written (its look had no body field; P10-35 added `look.body`, `m` or `f`, and a
+  profile without it reads as `m`). It has no blink or stride matching yet.

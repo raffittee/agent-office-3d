@@ -4,8 +4,17 @@
 // The validator is strict: unknown fields are rejected, so a hand-edited file with extra keys reads as "repaired"
 // and a PUT can't smuggle anything else (an email, say) into the file.
 
-/** The Boss's look. Indices point into P10-08's appearance tables (client/src/core/appearance.ts); colours are '#rrggbb'. */
+/** The Boss's body (P10-35): the male or the female human models. */
+export type BossBody = 'm' | 'f';
+export const BOSS_BODIES: readonly BossBody[] = ['m', 'f'];
+
+/**
+ * The Boss's look. Indices point into P10-08's appearance tables (client/src/core/appearance.ts); colours are '#rrggbb'.
+ * `body` came in P10-35: a profile saved before it has none, and the validator reads that as 'm' (the only body there was),
+ * so every validated look carries it. `hair` is a hair style of that body (HAIR_STYLE_COUNTS).
+ */
 export interface BossLook {
+  body: BossBody;
   skin: number;
   hair: number;
   hairColor: string;
@@ -27,7 +36,7 @@ export const NAME_MAX = 32;
 /** The appearance tables' sizes (client/src/core/appearance.ts tests that they match): skin tones, hair styles per body. */
 export const SKIN_COUNT = 8;
 export const HAIR_STYLE_COUNTS = { m: 4, f: 3 } as const;
-/** The loosest valid Boss `hair` range: the Boss is a male body today, and a female Boss would only use the first three. */
+/** The loosest valid Boss `hair` range (the male body has the most styles; a female Boss has the first three). */
 export const HAIR_STYLE_COUNT = Math.max(HAIR_STYLE_COUNTS.m, HAIR_STYLE_COUNTS.f);
 /** There are no accessories yet (v2 has no outfits or dress codes): index 0 only, "none". */
 export const ACCESSORY_COUNT = 1;
@@ -41,12 +50,12 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 const INVISIBLE = /[​-‏‪-‮⁦-⁩﻿]/;
 
 const PROFILE_KEYS = ['v', 'ownerId', 'name', 'look'] as const;
-const LOOK_KEYS = ['skin', 'hair', 'hairColor', 'outfit', 'accessory'] as const;
+const LOOK_KEYS = ['body', 'skin', 'hair', 'hairColor', 'outfit', 'accessory'] as const;
 const INDEX_KEYS = ['skin', 'hair', 'accessory'] as const;
 const COLOR_KEYS = ['hairColor', 'outfit'] as const;
 
 export function defaultProfile(ownerId: string): Profile {
-  return { v: 1, ownerId, name: 'Boss', look: { skin: 0, hair: 0, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 } };
+  return { v: 1, ownerId, name: 'Boss', look: { body: 'm', skin: 0, hair: 0, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 } };
 }
 
 /**
@@ -87,9 +96,13 @@ export function validateProfile(x: unknown): { ok: true; value: Profile } | { ok
   if (!isObject(look)) return fail('look is required');
   const extraLook = unknownKey(look, LOOK_KEYS);
   if (extraLook !== undefined) return fail(`unknown look field: ${extraLook.slice(0, 40)}`);
+  // a profile saved before P10-35 has no body: it was the male one
+  const body = look.body === undefined ? 'm' : look.body;
+  if (body !== 'm' && body !== 'f') return fail('look.body must be "m" or "f"');
   for (const k of INDEX_KEYS) {
     const n = look[k];
-    const max = LOOK_COUNTS[k] - 1;
+    // the hair styles are the body's own: a female Boss has three
+    const max = (k === 'hair' ? HAIR_STYLE_COUNTS[body] : LOOK_COUNTS[k]) - 1;
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n > max) return fail(`look.${k} must be an integer from 0 to ${max}`);
   }
   for (const k of COLOR_KEYS) {
@@ -102,7 +115,7 @@ export function validateProfile(x: unknown): { ok: true; value: Profile } | { ok
       v: 1,
       ownerId: x.ownerId,
       name,
-      look: { skin: look.skin as number, hair: look.hair as number, hairColor: look.hairColor as string, outfit: look.outfit as string, accessory: look.accessory as number },
+      look: { body, skin: look.skin as number, hair: look.hair as number, hairColor: look.hairColor as string, outfit: look.outfit as string, accessory: look.accessory as number },
     },
   };
 }

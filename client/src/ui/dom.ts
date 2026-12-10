@@ -1,4 +1,6 @@
 // Tiny DOM helpers for the panels.
+import { icon, type IconName } from './icons';
+import type { AgentLine } from './model';
 
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -14,6 +16,33 @@ export function button(label: string, title: string, onClick: () => void, cls = 
   b.setAttribute('aria-label', title);
   b.addEventListener('click', onClick);
   return b;
+}
+
+/** A button that holds only an icon (P10-31): `title` is both the tooltip and the accessible name. */
+export function iconButton(name: IconName, title: string, onClick: () => void, cls = 'ui-btn', size = 18): HTMLButtonElement {
+  const b = button('', title, onClick, cls);
+  b.append(icon(name, { size }));
+  return b;
+}
+
+/** An icon and its text in one span, for a button or a line that has both (the icon is decoration). */
+export function iconText(name: IconName, text: string, cls = 'ui-icon-text'): HTMLSpanElement {
+  const s = el('span', cls);
+  s.append(icon(name), text);
+  return s;
+}
+
+/** A button with an icon in front of its label; the label is the accessible name, `title` the tooltip. */
+export function iconLabelButton(name: IconName, label: string, title: string, onClick: () => void, cls = 'ui-btn'): HTMLButtonElement {
+  const b = button('', title, onClick, cls);
+  b.append(icon(name), label);
+  return b;
+}
+
+/** The nodes of an agent's one-line summary: the hand icon for "needs you", else the server's activity icon and text. */
+export function lineNodes(l: AgentLine): (Node | string)[] {
+  if (l.waiting) return [icon('hand'), ' ', l.text];
+  return [l.glyph ? `${l.glyph} ${l.text}` : l.text];
 }
 
 export function badge(text: string, color: string): HTMLSpanElement {

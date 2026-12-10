@@ -17,7 +17,7 @@
     "wall": { "preset": "plain", "color": "#f6eee2" },
     "exteriorWall": { "preset": "plain", "color": "#eee5d6" },
     "trim": { "color": "#aeb2bb" },
-    "ground": { "color": "#d9dde3" }
+    "ground": { "color": "#aaa7a3" }
   },
   "lighting": { "ambient": "#fffaf2", "ground": "#cdc6d0", "ambientIntensity": 1.8, "sun": { "color": "#fff3e2", "intensity": 1.3 }, "practicals": "neon" },
   "kit": { "top": "#f6f1e7", "frame": "#9a9ea8", "seat": "#ffd77a" },
@@ -35,11 +35,11 @@
     { "kind": "string_lights", "on": "core", "density": 0.7, "color": "#ffe08a" }
   ],
   "roomVariants": [
-    { "accent": "#7b5cff", "carpet": "#d3c8ff", "chair": "#9a82ff" },
-    { "accent": "#ffb000", "carpet": "#ffe3a3", "chair": "#ffc94d" },
-    { "accent": "#00b3a4", "carpet": "#a6e8e1", "chair": "#3fcfc0" },
-    { "accent": "#3d8bff", "carpet": "#bcd5ff", "chair": "#6aa5ff" },
-    { "accent": "#ff6a3d", "carpet": "#ffc9b5", "chair": "#ff8f6a" },
-    { "accent": "#4cbf4c", "carpet": "#c4ecc4", "chair": "#74d474" }
+    { "accent": "#7b5cff", "carpet": "#d7d0ee", "chair": "#9a82ff" },
+    { "accent": "#ffb000", "carpet": "#f2e0b6", "chair": "#ffc94d" },
+    { "accent": "#00b3a4", "carpet": "#b4dfda", "chair": "#3fcfc0" },
+    { "accent": "#3d8bff", "carpet": "#c6d6ee", "chair": "#6aa5ff" },
+    { "accent": "#ff6a3d", "carpet": "#f1d0c4", "chair": "#ff8f6a" },
+    { "accent": "#4cbf4c", "carpet": "#d0e4ce", "chair": "#74d474" }
   ]
 }

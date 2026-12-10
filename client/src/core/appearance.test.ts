@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALERT_HUE, ALERT_MIN_DELTA_E, deltaE } from '../../../shared/color';
 import { hash32 } from '../../../shared/hash';
-import { HAIR_STYLE_COUNTS, SKIN_COUNT } from '../../../shared/profile';
+import { HAIR_STYLE_COUNTS, SKIN_COUNT, type BossLook } from '../../../shared/profile';
 import { appearanceFor, bossAppearance, HAIR_COLORS, HAIR_STYLES, humanModels, OUTFITS, SKIN_TONES } from './appearance';
 
 const MODELS = humanModels();
@@ -73,17 +73,42 @@ describe('appearanceFor', () => {
 
 describe('the Boss', () => {
   it("maps the profile's skin, hair style and colours onto the male body", () => {
-    const a = bossAppearance({ skin: 3, hair: 2, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 }, MODELS);
+    const a = bossAppearance({ body: 'm', skin: 3, hair: 2, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 }, MODELS);
     expect(a).toEqual({ model: 'human-m-parted-beard', skin: SKIN_TONES[3], hair: '#3b2a20', outfit: '#2f4f6f' });
   });
 
+  it('wears a female body when the profile says so (P10-35): the hair index picks buns, long or buzzed', () => {
+    const models = [0, 1, 2].map((hair) => bossAppearance({ body: 'f', skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS).model);
+    expect(models).toEqual(['human-f-buns', 'human-f-long', 'human-f-buzzed']);
+    const a = bossAppearance({ body: 'f', skin: 5, hair: 1, hairColor: '#8e3b22', outfit: '#a84a2a', accessory: 0 }, MODELS);
+    expect(a).toEqual({ model: 'human-f-long', skin: SKIN_TONES[5], hair: '#8e3b22', outfit: '#a84a2a' });
+  });
+
+  it('a female Boss with a hair index past her three styles (a male 3, or a hand edit) clamps to her last style, never to a male model', () => {
+    for (const hair of [3, 99, -1, NaN]) {
+      const m = bossAppearance({ body: 'f', skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS).model;
+      expect(m, `hair ${hair}`).toMatch(/^human-f-(buns|buzzed)$/);
+    }
+  });
+
+  it('a look with no body (a profile cached before P10-35) is the male Boss, whatever else it holds', () => {
+    const old = { skin: 3, hair: 2, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 } as unknown as BossLook;
+    expect(bossAppearance(old, MODELS).model).toBe('human-m-parted-beard');
+    expect(bossAppearance({ ...old, body: 'x' } as unknown as BossLook, MODELS).model).toBe('human-m-parted-beard');
+  });
+
+  it('falls back to a model of the same body when the wanted style is not in the list', () => {
+    const noBuns = MODELS.filter((m) => m !== 'human-f-buns');
+    expect(bossAppearance({ body: 'f', skin: 0, hair: 0, hairColor: '#000000', outfit: '#000000', accessory: 0 }, noBuns).model).toMatch(/^human-f-/);
+  });
+
   it('reaches all four male styles through the hair index 0 to 3', () => {
-    const models = [0, 1, 2, 3].map((hair) => bossAppearance({ skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS).model);
+    const models = [0, 1, 2, 3].map((hair) => bossAppearance({ body: 'm', skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS).model);
     expect(models).toEqual(['human-m-parted', 'human-m-buzzed', 'human-m-parted-beard', 'human-m-buzzed-beard']);
   });
 
   it('clamps a hand-edited index into the table instead of throwing', () => {
-    const a = bossAppearance({ skin: 99, hair: 99, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS);
+    const a = bossAppearance({ body: 'm', skin: 99, hair: 99, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS);
     expect(SKIN_TONES).toContain(a.skin);
     expect(MODELS).toContain(a.model);
   });

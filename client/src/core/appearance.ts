@@ -65,10 +65,15 @@ export function appearanceFor(seed: number, look: 'f' | 'm', models: readonly st
 
 const clampIndex = (i: number, n: number) => Math.max(0, Math.min(n - 1, Math.trunc(i) || 0));
 
-/** The Boss's look from the owner's profile: skin and hair style by index, hair and outfit colours as they are. */
+/**
+ * The Boss's look from the owner's profile: the body, then skin and hair style by index (the body's own styles, so the
+ * female Boss reaches `human-f-buns`, `-long` and `-buzzed`), hair and outfit colours as they are. A look without a body
+ * (cached before P10-35) is the male one.
+ */
 export function bossAppearance(look: BossLook, models: readonly string[]): Appearance {
-  const style = HAIR_STYLES.m[clampIndex(look.hair, HAIR_STYLES.m.length)]!;
-  const wanted = `human-m-${style}`;
-  const own = forLook('m', models);
+  const body = look.body === 'f' ? 'f' : 'm';
+  const styles = HAIR_STYLES[body];
+  const wanted = `human-${body}-${styles[clampIndex(look.hair, styles.length)]!}`;
+  const own = forLook(body, models);
   return { model: models.includes(wanted) ? wanted : own[0]!, skin: SKIN_TONES[clampIndex(look.skin, SKIN_TONES.length)]!, hair: look.hairColor, outfit: look.outfit };
 }

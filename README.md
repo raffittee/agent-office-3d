@@ -103,7 +103,8 @@ and risks before turning them on.
   - Q and E (or right-drag) to turn;
   - F to see the whole office.
 - **Inspect:** click a character or a room for details. The sidebar lists everyone: `/` searches, and arrow keys
-  move through the list.
+  move through the list. `L` (or the chevron) collapses it. On a first run it starts collapsed in a window narrower
+  than 1100 px and open otherwise; once you collapse or expand it yourself, that choice is kept.
 - **Settings (`,`):**
   - theme, names, bubbles, how much idle agents wander;
   - day and night, seasonal decorations, motion;

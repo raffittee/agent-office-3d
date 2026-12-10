@@ -22,3 +22,5 @@ assets-incoming/*
 !assets-incoming/README.md
 !assets-incoming/LICENSE*
 !assets-incoming/.gitkeep
+__pycache__/
+*.pyc

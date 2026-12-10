@@ -2,6 +2,7 @@
 // same sky (with the sun in it) for the window glass to reflect. The environment map is re-rendered only when the sky
 // has visibly changed, at most every couple of seconds, never every frame.
 import * as THREE from 'three';
+import { inverseNeutral } from '../core/postfx';
 
 export interface SkyColors {
   /** Top of the view and the zenith of the reflected sky. */
@@ -94,6 +95,20 @@ export class Sky {
     this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), this.envMat));
   }
 
+  /**
+   * Set while the post-processing chain draws (P10-04). The chain tone maps the whole frame, sky included, where the
+   * other tiers draw the sky texture to the canvas untouched, so the gradient is drawn as the inverse of the tone
+   * mapping and comes out the same.
+   */
+  compensate = false;
+  private readonly stopColor = new THREE.Color();
+
+  /** A gradient stop as a CSS colour: the colour itself, or what the chain's tone mapping turns into it. */
+  private stop(c: THREE.Color, exposure: number): string {
+    const out = this.compensate ? this.stopColor.setRGB(...inverseNeutral([c.r, c.g, c.b], exposure)) : c;
+    return `#${out.getHexString(THREE.SRGBColorSpace)}`;
+  }
+
   /** Called when the environment map is (re)built. */
   onEnv(cb: (env: THREE.Texture) => void): () => void {
     this.listeners.add(cb);
@@ -104,12 +119,14 @@ export class Sky {
   /** Redraws the background when its colors changed, and the environment map when the sky did (throttled). */
   update(now: number): void {
     const c = this.colors;
-    const bg = `${c.top.getHexString()}${c.horizon.getHexString()}`;
+    // with the post-processing chain the hour's exposure goes into the gradient (see `compensate`)
+    const exposure = this.compensate ? Math.round(this.renderer.toneMappingExposure * 50) / 50 : 0;
+    const bg = `${c.top.getHexString()}${c.horizon.getHexString()}|${exposure}`;
     if (bg !== this.bgKey && this.ctx) {
       this.bgKey = bg;
       const g = this.ctx.createLinearGradient(0, 0, 0, this.canvas.height);
-      g.addColorStop(0, `#${c.top.getHexString(THREE.SRGBColorSpace)}`);
-      g.addColorStop(1, `#${c.horizon.getHexString(THREE.SRGBColorSpace)}`);
+      g.addColorStop(0, this.stop(c.top, exposure));
+      g.addColorStop(1, this.stop(c.horizon, exposure));
       this.ctx.fillStyle = g;
       this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
       this.background.needsUpdate = true;

@@ -103,14 +103,30 @@ starting point, `#e8467c`, was only ΔE 7.2 from the startup theme's hot pink (`
    - `tokens.test.ts` checks the accent, `ok`, `warn` and `danger`.
 3. **Status markers stay unlit and screen-sized.** Bubbles and labels are DOM overlay, outside the day/night grading,
    so the alert looks the same at 13:30 and 22:30.
-4. **Motion is optional.** The alert bubble's pulse stops under `prefers-reduced-motion`. Colour and the ✋ icon carry
+4. **Motion is optional.** The alert bubble's pulse stops under `prefers-reduced-motion`. Colour and the raised-hand icon carry
    the meaning without it.
-5. **Colour is never the only signal.** "Needs you" always comes with text ("needs you", the request) and the ✋ icon.
+5. **Colour is never the only signal.** "Needs you" always comes with text ("needs you", the request) and the raised-hand icon.
+
+## Icons and the first-run layout (P10-31, P10-32)
+
+- **Icons.** The panels use one inline SVG set (`client/src/ui/icon-set.ts`, drawn by `icons.ts`): stroke-based on a
+  24 px grid, `currentColor`, so they follow the palette and both moods. An icon is decoration (`aria-hidden`); the button
+  or text next to it carries the name. Not icons, on purpose: the activity icons the server sends with each tool call
+  (content from the tool table), the provider shape glyphs (a colour-blind cue next to the badge colour) and the
+  typographic marks `· … × ✓ ›`. `test/ui-icons.test.ts` fails when an icon is missing or unused, or when a pictograph
+  appears in `client/src/ui`.
+- **Sidebar on a first run.** With no saved choice, the sidebar starts collapsed in a window narrower than 1100 px
+  (`SIDEBAR_AUTO_COLLAPSE_BELOW`, `ui/layout-prefs.ts`) and open otherwise. Collapsing or expanding it (the chevron, or
+  `L`) saves the choice under `agent-office:sidebar`, and a saved choice always wins. The automatic choice is not saved,
+  so "Reset local data" brings it back.
 
 ## The Boss (P10-13)
 
-- **Settings → Boss** edits the name (1 to 32 characters), an outfit colour and a hair colour (8 swatches each, in
-  `client/src/ui/boss-look.ts`). "Shuffle look" picks new ones.
+- **Settings → Boss** edits the name (1 to 32 characters), the body (male or female, P10-35), the hairstyle (four for
+  the male body, three for the female one), an outfit colour and a hair colour (8 swatches each, in
+  `client/src/ui/boss-look.ts`). "Shuffle look" picks a new outfit and hair colour and keeps the rest. Switching body keeps
+  the hairstyle number when the new body has it, else takes that body's last style. A profile saved before the body
+  existed has none, and reads as male.
 - Save sends `PUT /api/profile`. Once the server stores it, the office repaints the Boss. If the save fails, the form
   keeps your edits and says why.
 - The Boss's seed is `hash32("boss:" + ownerId)`, so its look is the same in every tab.

@@ -17,6 +17,8 @@ import { TILE_M } from './units';
 /** The color of lamp light, in linear RGB (a warm tungsten white), and how much of it a full-strength pool adds. */
 const WARM = new THREE.Color().setRGB(1.0, 0.62, 0.3);
 const PEAK_GAIN = 0.5;
+/** Extra gain through the post-processing chain (P10-04), tuned on the golden shots so a lit room is as bright as on `medium`. */
+const CHAIN_GAIN = 2;
 /** Walls are about this thick: pools fade to nothing at an area's edge, over `FADE` metres. */
 const EDGE_INSET = 0.1;
 
@@ -98,6 +100,7 @@ export class LampView {
   /** How strong the night is (`LightLevels.glassGlow`): 0 by day, so there are no pools and nothing is drawn. */
   private night = 0;
   private lastNight = -1;
+  private chain = false;
   private look: Look | null = null;
 
   constructor() {
@@ -147,6 +150,16 @@ export class LampView {
     this.night = levels.glassGlow;
   }
 
+  /**
+   * Drawn through the post-processing chain (P10-04). The pools are added to the frame as light; straight to the canvas
+   * that happens on sRGB values, and in the chain's linear targets the same number adds far less, so they get a gain.
+   */
+  setChain(on: boolean): void {
+    if (on === this.chain) return;
+    this.chain = on;
+    this.lastNight = -1;
+  }
+
   /** Brings the pools in line with the sim: rebuilt when the layout or theme changes, dimmed per room every frame. */
   sync(sim: Sim, look: Look, now: number): void {
     const on = this.night > 0.002;
@@ -180,7 +193,7 @@ export class LampView {
     }
     if (!dirty) return;
     this.entries.forEach((e, i) => {
-      const k = this.areas[e.area]!.strength * e.pool.peak * PEAK_GAIN;
+      const k = this.areas[e.area]!.strength * e.pool.peak * PEAK_GAIN * (this.chain ? CHAIN_GAIN : 1);
       this.mesh.setColorAt(i, tmpC.copy(WARM).multiplyScalar(k));
     });
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;

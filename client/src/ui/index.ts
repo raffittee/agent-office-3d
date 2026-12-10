@@ -49,7 +49,8 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     },
     shell.topbarButtons,
   );
-  const sidebar = createSidebar(store, world);
+  // the camera's free area follows the list opening and closing (insets is defined below)
+  const sidebar = createSidebar(store, world, () => insets());
   const drawer = createDrawer(store, world, (open) => dialog(open));
   const requests = createRequests(store, world);
   const feed = createFeed(store, world);
@@ -71,7 +72,9 @@ export function createUI(root: HTMLElement, store: OfficeStore, world: WorldApi)
     if (shell.insets) viewInsets = shell.insets();
     else {
       const narrow = innerWidth < 760;
-      viewInsets = { top: 64, left: narrow ? 0 : sidebar.width(), right: narrow ? 0 : drawer.width(), bottom: 0 };
+      // below the top bar, whatever its height is (it is taller on a touch screen)
+      const top = Math.round(topbar.getBoundingClientRect().bottom) + 8;
+      viewInsets = { top, left: narrow ? 0 : sidebar.width(), right: narrow ? 0 : drawer.width(), bottom: 0 };
     }
     // ambient mode hides the top bar and the sidebar: the office gets the whole window (the drawer stays)
     if (ambient) viewInsets = { ...viewInsets, top: 0, left: 0 };

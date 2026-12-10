@@ -10,7 +10,7 @@ import type { OfficeStore } from '../net/store';
 import { showReconnecting } from './hud-model';
 import type { WorldApi } from '../render3d/world';
 import { nextAnchor, placeCard, type AnchorState, type CloseReason, type Pin } from './card-anchor';
-import { button, el } from './dom';
+import { button, el, iconButton } from './dom';
 import { reportOwnerAction } from './owner-actions';
 
 export interface PendingRequest {
@@ -319,7 +319,7 @@ export function createAnchoredCard(
   arrow.setAttribute('aria-hidden', 'true');
   const bar = el('div', 'ui-anchor-bar');
   const center = button(t('Center camera'), t('Move the camera to this agent'), () => state && world.focusAgent(state.agentId), 'ui-btn ui-anchor-center');
-  const closeBtn = button('×', t('Close (Esc). The request stays in the Requests panel.'), () => api.close(), 'ui-btn ui-anchor-close');
+  const closeBtn = iconButton('close', t('Close (Esc). The request stays in the Requests panel.'), () => api.close(), 'ui-btn ui-anchor-close');
   bar.append(center, closeBtn);
   // why the card closed, shown where it was and read out (a polite live region)
   const note = el('div', 'ui-anchor-note');

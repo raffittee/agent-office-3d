@@ -73,6 +73,9 @@ describe('units and camera', () => {
   it('caps the device pixel ratio by quality', () => {
     expect(cappedDpr(3, 'medium')).toBe(1.5);
     expect(cappedDpr(3, 'high')).toBe(2);
+    // while the post-processing chain draws, high holds several full-size half-float targets (P10-04)
+    expect(cappedDpr(3, 'high', true)).toBe(1.5);
+    expect(cappedDpr(1, 'high', true)).toBe(1);
     expect(cappedDpr(2, 'low')).toBe(1);
     expect(cappedDpr(0, 'medium')).toBe(1);
   });
@@ -356,7 +359,7 @@ describe('humans by default (P10-07)', () => {
     expect(appearanceOf('humans', agent('f'), null)).toEqual(appearanceOf('humans', agent('f'), null));
     expect(appearanceOf('robots', agent('f'), null).model).toBe('robot');
     // the Boss is a human wearing the owner's look
-    const boss = { skin: 1, hair: 1, hairColor: '#1d1b1a', outfit: '#2f4f6f', accessory: 0 };
+    const boss = { body: 'm' as const, skin: 1, hair: 1, hairColor: '#1d1b1a', outfit: '#2f4f6f', accessory: 0 };
     expect(appearanceOf('humans', { id: BOSS_ID, info: { look: 'm', seed: 3, kind: 'main' } as never }, boss)).toMatchObject({ model: 'human-m-buzzed', hair: '#1d1b1a', outfit: '#2f4f6f' });
     expect(appearanceOf('robots', { id: BOSS_ID, info: { look: 'm', seed: 3, kind: 'main' } as never }, boss).outfit).toBe('#2f4f6f');
   });

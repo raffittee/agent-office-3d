@@ -1,9 +1,9 @@
 // The owner's profile (P10-13): types, defaults and the validator shared by the server and the client.
 import { describe, expect, it } from 'vitest';
-import { NAME_MAX, PROFILE_MAX_BYTES, defaultProfile, validateProfile, type Profile } from './profile';
+import { BOSS_BODIES, HAIR_STYLE_COUNTS, NAME_MAX, PROFILE_MAX_BYTES, defaultProfile, validateProfile, type Profile } from './profile';
 
 const OWNER = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
-const valid = (): Profile => ({ v: 1, ownerId: OWNER, name: 'Rafi', look: { skin: 2, hair: 1, hairColor: '#3a2a1c', outfit: '#2f6fb0', accessory: 0 } });
+const valid = (): Profile => ({ v: 1, ownerId: OWNER, name: 'Rafi', look: { body: 'm', skin: 2, hair: 1, hairColor: '#3a2a1c', outfit: '#2f6fb0', accessory: 0 } });
 
 describe('defaultProfile', () => {
   it('is named Boss, keeps the owner id and is valid', () => {
@@ -59,6 +59,57 @@ describe('validateProfile', () => {
 
   it('accepts every hair style 0 to 3 (the four male models, P10-30)', () => {
     for (const hair of [0, 1, 2, 3]) expect(validateProfile({ ...valid(), look: { ...valid().look, hair } }).ok, `hair ${hair}`).toBe(true);
+  });
+
+  describe('the Boss body (P10-35)', () => {
+    const withLook = (look: Record<string, unknown>) => ({ ...valid(), look });
+    const { body: _body, ...legacyLook } = valid().look;
+
+    it('the default Boss is the male body, and there are exactly two bodies', () => {
+      expect(defaultProfile(OWNER).look.body).toBe('m');
+      expect([...BOSS_BODIES]).toEqual(['m', 'f']);
+    });
+
+    it('a profile saved before the field existed reads as the male body (migration), and the rest is kept', () => {
+      const r = validateProfile(withLook(legacyLook));
+      expect(r.ok && r.value).toEqual(valid());
+      expect(r.ok && r.value.look.body).toBe('m');
+    });
+
+    it('accepts either body and keeps it', () => {
+      for (const body of ['m', 'f'] as const) {
+        const r = validateProfile(withLook({ ...legacyLook, body, hair: 0 }));
+        expect(r.ok && r.value.look.body, body).toBe(body);
+      }
+    });
+
+    it.each<[string, unknown]>([
+      ['an unknown body', 'x'],
+      ['an upper-case body', 'M'],
+      ['a number', 1],
+      ['null', null],
+      ['an empty string', ''],
+      ['an object', { is: 'f' }],
+    ])('rejects %s as the body', (_label, body) => {
+      const r = validateProfile(withLook({ ...legacyLook, body }));
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(/look\.body/);
+    });
+
+    it('a hair style is the body\'s own: the female Boss has three, the male four', () => {
+      expect(HAIR_STYLE_COUNTS).toEqual({ m: 4, f: 3 });
+      for (const hair of [0, 1, 2]) expect(validateProfile(withLook({ ...legacyLook, body: 'f', hair })).ok, `f ${hair}`).toBe(true);
+      const r = validateProfile(withLook({ ...legacyLook, body: 'f', hair: 3 }));
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).toMatch(/look\.hair .* 0 to 2/);
+      // the same index 3 is a valid male style, and a legacy look (no body) is male
+      expect(validateProfile(withLook({ ...legacyLook, body: 'm', hair: 3 })).ok).toBe(true);
+      expect(validateProfile(withLook({ ...legacyLook, hair: 3 })).ok).toBe(true);
+    });
+
+    it('stays strict about unknown look fields', () => {
+      expect(validateProfile(withLook({ ...legacyLook, body: 'f', hat: 1 })).ok).toBe(false);
+    });
   });
 
   it('does not let __proto__ through', () => {

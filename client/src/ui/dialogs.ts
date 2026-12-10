@@ -1,12 +1,12 @@
 // Settings (the theme picker, P4-09, the world options and the Boss, P10-13) and the help/shortcuts dialog (P2-10).
 import { t } from '../../../shared/i18n';
-import { NAME_MAX, checkName, type BossLook, type Profile } from '../../../shared/profile';
+import { BOSS_BODIES, NAME_MAX, checkName, type BossBody, type BossLook, type Profile } from '../../../shared/profile';
 import { seedOf } from '../core/boss/boss';
 import { loadProfile, saveProfile } from '../net/profile';
 import type { WorldApi, WorldSettings } from '../render3d/world';
 import { themes, type ThemeEntry } from '../themes/registry';
 import { notificationState, type Alerts } from './alerts';
-import { HAIR_SWATCHES, OUTFIT_SWATCHES, shuffleLook, swatchIndex, type Swatch } from './boss-look';
+import { BODY_CHOICES, HAIR_SWATCHES, hairStyleChoices, OUTFIT_SWATCHES, shuffleLook, swatchIndex, withBody, type Swatch } from './boss-look';
 import { button, el, inertOthers, prefs } from './dom';
 
 export const SETTINGS_KEY = 'world';
@@ -229,14 +229,34 @@ function swatchSelect(label: string, list: readonly Swatch[], value: string, onC
   return { row, set, select: s };
 }
 
+/** A plain select row: a label and a list of (value, text) choices. `set` picks the value that is shown. */
+function choiceSelect(label: string, choices: readonly (readonly [string, string])[], onChange: (value: string) => void): { row: HTMLElement; select: HTMLSelectElement; fill(choices: readonly (readonly [string, string])[], value: string): void } {
+  const row = el('label', 'ui-field');
+  const s = el('select');
+  const fill = (list: readonly (readonly [string, string])[], value: string) => {
+    s.replaceChildren(
+      ...list.map(([v, text]) => {
+        const o = el('option', '', text);
+        o.value = v;
+        return o;
+      }),
+    );
+    s.value = value;
+  };
+  fill(choices, choices[0]?.[0] ?? '');
+  s.addEventListener('change', () => onChange(s.value));
+  row.append(label, s);
+  return { row, select: s, fill };
+}
+
 /** Is this a name the server will take (1 to NAME_MAX printable characters once trimmed)? */
 function nameProblem(raw: string): string | null {
   return checkName(raw).ok ? null : t('Enter a name of 1 to {0} characters, without invisible or direction-changing characters.', [NAME_MAX]);
 }
 
 /**
- * Settings → Boss (P10-13): who the Boss is (name) and how they look (outfit and hair colour; "Shuffle look" picks
- * new ones). The profile loads from the server each time Settings opens; saving PUTs /api/profile and, once the server
+ * Settings → Boss (P10-13): who the Boss is (name) and how they look (body, hairstyle, outfit and hair colour; "Shuffle
+ * look" picks a new outfit and hair colour). The profile loads from the server each time Settings opens; saving PUTs /api/profile and, once the server
  * has it, puts the new Boss in the office. Nothing here reads account data.
  */
 function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<WorldSettings>) => void): HTMLElement[] {
@@ -269,6 +289,17 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
   nameErr.hidden = true;
   name.setAttribute('aria-describedby', nameErr.id);
   nameRow.append(t('Name'), name);
+  // the body, and the hair styles of that body (a different list for each); the hair colour is below
+  const bodyChoices = BODY_CHOICES.map((c) => [c.body, t(c.name)] as const);
+  const styleChoices = (body: BossBody) => hairStyleChoices(body).map((c) => [String(c.index), t(c.name)] as const);
+  const body = choiceSelect(t('Body'), bodyChoices, (v) => {
+    if (!look || !BOSS_BODIES.includes(v as BossBody)) return;
+    look = withBody(look, v as BossBody);
+    style.fill(styleChoices(look.body), String(look.hair));
+  });
+  const style = choiceSelect(t('Hairstyle'), styleChoices('m'), (v) => {
+    if (look) look = { ...look, hair: Number(v) };
+  });
   const outfit = swatchSelect(t('Outfit colour'), OUTFIT_SWATCHES, OUTFIT_SWATCHES[0]!.color, (c) => {
     if (look) look = { ...look, outfit: c };
   });
@@ -286,7 +317,7 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
   save.type = 'submit';
   const actions = el('div', 'ui-boss-actions');
   actions.append(shuffle, save);
-  const fields = [name, outfit.select, hair.select, shuffle, save];
+  const fields = [name, body.select, style.select, outfit.select, hair.select, shuffle, save];
   const busy = (on: boolean) => {
     wrap.setAttribute('aria-busy', String(on));
     for (const f of fields) f.disabled = on;
@@ -307,6 +338,11 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
     if (name.getAttribute('aria-invalid') === 'true') showNameError(nameProblem(name.value));
   });
 
+  const showBodyAndStyle = (l: BossLook) => {
+    body.select.value = l.body;
+    style.fill(styleChoices(l.body), String(l.hair));
+  };
+
   // loadProfile falls back to the cache and the defaults, so it should never reject; if it does, the form says so and
   // offers a retry instead of staying disabled for good
   const load = () => {
@@ -317,6 +353,7 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
         profile = p;
         look = { ...p.look };
         name.value = p.name;
+        showBodyAndStyle(look);
         outfit.set(look.outfit);
         hair.set(look.hairColor);
         busy(false);
@@ -347,6 +384,7 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
         profile = saved;
         look = { ...saved.look };
         name.value = saved.name;
+        showBodyAndStyle(look);
         world.setBoss(saved.name, saved.look, seedOf(saved.ownerId));
         say(t('Saved. The Boss is {0}.', [saved.name]));
       })
@@ -356,7 +394,7 @@ function bossSettings(world: WorldApi, showBoss: boolean, set: (patch: Partial<W
       .finally(() => busy(false));
   });
 
-  wrap.append(nameRow, nameErr, outfit.row, hair.row, actions, status, failure);
+  wrap.append(nameRow, nameErr, body.row, style.row, outfit.row, hair.row, actions, status, failure);
   return [toggle(t('Show the Boss'), showBoss, (v) => set({ showBoss: v })), wrap];
 }
 

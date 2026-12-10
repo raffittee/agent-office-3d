@@ -194,3 +194,67 @@ frames in 34 s. This is the sim and the reducer only (no WebGL), so it is a real
 - The heap reading was reworked for this run (the hour's timings are dropped before the GC, and the heap is read right
   after it): the older reading counted its own timing arrays and jumped between 19 and 50 MB. The old and new numbers
   aren't comparable (13 MB now against 24 MB in P8-02: the demo has changed).
+
+## Post-fx on `high` (P10-04, 2026-12-10)
+
+> **Measured with software WebGL (SwiftShader, forced by `scripts/shot.mjs` and the same flags in a scratch harness),
+> on a shared development PC with other jobs running. The owner's GPU numbers are pending: open
+> `/?stats=1&quality=high` (compare with `&quality=medium`).** Draw calls and triangles are exact. Times include the
+> software rasterizer, so they say nothing about a GPU and vary a lot between runs (the PC was busy).
+
+The chain is `RenderPass → GTAO → Bloom → OutputPass → SMAA` ([ADR 0009](adr/0009-rendering-tiers-and-light.md)).
+GTAO reads the depth the scene pass writes, so the scene is not drawn twice.
+
+### Draw calls and triangles
+
+`renderer.info` is reset once per frame by the host and counts every pass of the chain. 1000x560, modern theme,
+13:30, `sessions=8` (2 rooms), 12–18 agents (the demo's population varies from run to run):
+
+| Tier | Draw calls | Triangles | Render (software, one frame) |
+| --- | ---: | ---: | ---: |
+| `medium` | 68 | 223 k | 110 ms, 343 ms |
+| `high` | 95 | 260 k | 679 ms, 920 ms |
+
+- **+27 draw calls from the chain's full-screen passes, whatever the number of agents** (bloom's blurs, GTAO and its
+  denoise, tone mapping, SMAA). 30 sessions in 6 rooms: `medium` 128 calls and 519 k triangles (the v2 figures hold),
+  and `high` 171 calls with 52 agents (the demo had 62 agents in the `medium` run of the same session, 178 calls, so the
+  two aren't the same population): **well under the 300 budget, and the budget is for `medium` anyway** (it is the default
+  tier; `npm run shot` checks it there).
+- The +37 k triangles are not the chain: `medium` refreshes its shadow map every second frame, `high` every frame, and
+  the frame measured on `medium` was one without it (see "Sun shadows" above).
+- **Software time**: roughly 2.5–6 times `medium` per frame at this size. A GPU does the extra full-screen passes much
+  better than SwiftShader, but this is the number to measure: GTAO and bloom cost per pixel, so the first levers
+  if `high` is slow are half-resolution AO, fewer bloom mips, and the pixel ratio cap (1.5 now while the chain runs).
+
+### Bundle
+
+`npm run build`: the main chunk grew from 269.19 kB (gzip 96.47) to 272.96 kB (gzip 97.92) and the shared `models` chunk from 778.47 kB (gzip 209.86) to 781.87 kB (gzip 210.94): +7.2 kB (+2.5 kB gzip) in all, the host, the pure plan
+and the sky compensation. The chain itself is a separate chunk, `postfx-*.js`, **111.51 kB (gzip 51.07)**, fetched
+only when the `high` tier is picked, so `low` and `medium` load what they did, plus those 7 kB.
+
+### Golden shots on `high`
+
+`npm run shot -- --golden --query quality=high` (1600x900, panels hidden, mean brightness of the building; floors in
+`GOLDEN_BY_THEME`). All 20 hold. Next to the `medium` means measured on the same PC (modern: 163, 163, 114, 75 at the four
+hours; the other themes from the P10-10 refresh in `scripts/shot.mjs`):
+
+| Theme | 08:00 | 13:30 | 18:30 | 22:30 |
+| --- | ---: | ---: | ---: | ---: |
+| modern | 166 | 162 | 112 | 78 |
+| cabin | 165 | 162 | 106 | 69 |
+| industrial | 147 | 146 | 100 | 67 |
+| startup | 175 | 171 | 114 | 73 |
+| traditional | 166 | 162 | 111 | 74 |
+
+Within about ±8 of `medium` at every hour. Without the two compensations in ADR 0009 (the sky drawn as the inverse of the tone
+mapping, a gain on the lamp pools) the first `high` run read 62 at 22:30 against 75 on `medium`, and its night sky was
+darker. The sky's top and middle pixels now match `medium` to within one level at 13:30 and 22:30.
+Shots: `docs/progress/shots/p10-04-*.png` (`high` and `medium` at 13:30 and 22:30; an ambient-occlusion close-up:
+left `medium`, middle `high` with AO off, right `high` with AO on).
+
+### Lifecycle checks (scripted, in software WebGL)
+
+A 700x420 page at device scale factor 3 gets a 1050x630 drawing buffer (cap 1.5), 900x500 after a resize gets 1350x750; a
+theme switch to industrial moves the plan to `bloom` 0.25 and back to the default 0.2; `WEBGL_lose_context` turns the
+plan off (plain frames), and after the context is restored the chain draws again at the same size; `world.destroy()` logs
+no errors. The hidden-tab pause is the existing loop stop (unchanged), with `document.hidden` also in the plan.

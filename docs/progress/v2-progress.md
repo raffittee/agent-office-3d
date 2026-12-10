@@ -16,7 +16,7 @@ the phase.
 - [ ] Slice 2: judge the golden shots, round 1 of 2.
 - [ ] People are now the default characters. Judge [the 13:30 office](shots/merged-wave3-golden-1330.png),
   [variety](shots/p10-08-variety.png), [typing close-up](shots/p10-07-typing.png): faces/hands are small, 1.55 m height
-  vs the desks, jagged shirt hem and a sawtooth neckline at the closest zoom (known, see docs/spikes/humans.md). Settings → Characters switches People /
+  vs the desks (the jagged shirt hem and sawtooth neckline at the closest zoom are fixed in P10-36, see docs/spikes/humans.md). Settings → Characters switches People /
   Robots / Simple shapes. Compare fps with `/?stats=1` vs `/?robots=1&stats=1` on your GPU.
 - [ ] **Round 1 of 2 of the theme refresh and the people polish** (PR into `phase-10`): look at
   [cabin](shots/p10-10-cabin-day.png) / [industrial](shots/p10-10-industrial-day.png) /
@@ -223,3 +223,28 @@ the phase.
 - Existing male agents may get a different hairstyle (3 → 4 male models); noted in the CHANGELOG.
 - **Next:** the owner's round-1 review (see "Needs the owner"). Then `npm run release -- 0.2.0` and the merges (PR #14
   into `main`, and this PR into `phase-10`, in that order or this one first).
+
+### 2026-12-10: smooth neckline (P10-36, branch `fix/p10-36-neckline`)
+
+- The sawtooth at the neck (and the shirt hem, the wrists and the ankles) is fixed. It was not decimation: a barely
+  decimated build had the same teeth. Regions were decided per vertex and then per triangle, so the edge could only
+  follow mesh edges, and the pack's neck is a strip of long thin triangles. The pipeline now cuts the triangles along the
+  contour where two regions' joint weights are equal (`cutAtContours` in `scripts/assets/pipeline.ts`), so each edge is a
+  smooth curve. No shader change, no border locking; every character is still 5,994 to 5,998 triangles, 23 joints, 1
+  draw call, 150 to 158 KB. The hands are skin by joint too (a dark patch on the male hand is gone).
+- Shots (before on top or left, after below or right): `docs/progress/shots/p10-36-neck-male.png`, `-neck-female.png`,
+  `-hem.png`, `-wrist.png`, `-ankle.png` (the necks of all seven models and the rest on one male and one
+  female, in the bind pose, close up), and in the office at the
+  closest zoom: `-typing-before.png` / `-typing-after.png`, `-walking-before.png` / `-walking-after.png`.
+- Needs your eyes: judge the neck on your screen at the closest zoom, especially the female V-neck (a little angular
+  after decimation).
+
+### 2026-12-10: P10-04 post-fx on `high` built (branch `feat/p10-04-postfx`)
+
+- GTAO (from the scene's own depth, so no second scene pass), bloom and SMAA on `high`, honoring a theme's `postfx`;
+  loaded on demand (`postfx-*.js`, 111.5 kB, 51 kB gzip, only on `high`; eager chunks +7 kB). `low` and `medium` are
+  unchanged. Decisions: [ADR 0009](../adr/0009-rendering-tiers-and-light.md) (update); numbers and caveats:
+  [docs/perf.md](../perf.md) (software WebGL only).
+- Golden floors hold on `high` for all five themes (within about ±8 of `medium`); shots `shots/p10-04-*.png`.
+- **Needs the owner:** the look and the frame rate of `high` on a real GPU (`/?stats=1&quality=high`); AO is faint and
+  slightly grainy at 1x on flat floors (denoised), which a real display at 1.5x should hide.

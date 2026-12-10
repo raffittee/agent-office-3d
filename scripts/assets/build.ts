@@ -156,7 +156,7 @@ async function buildCharacter(c: CharacterBuild, opts: BuildOptions = {}): Promi
   if (!c.bake) bakeSlots(doc, c.profile.tintSlots);
   rigidToSkinned(doc);
   const target = opts.triangles ?? c.triangles;
-  const dec = target ? await decimate(doc, target) : null;
+  const dec = target ? await decimate(doc, target, c.keepWhole) : null;
   mergeSkinned(doc);
   await optimize(doc);
 

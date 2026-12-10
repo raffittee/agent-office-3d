@@ -141,6 +141,8 @@ export interface CharacterBuild {
   anim?: { source: string } & RetargetOptions;
   /** Triangle target for decimation (none = keep the model's own). */
   triangles?: number;
+  /** Parts (by mesh name) that decimation leaves whole; the rest of the model takes a bigger cut to pay for them. */
+  keepWhole?: RegExp;
   /**
    * Several builds can share one profile (the hair-style variants of a body, P10-08): the profile's name (default: the
    * build's id) and the GLB its `file` names (default: this build's own).
@@ -240,6 +242,8 @@ function human(body: 'm' | 'f', style: string, hair: string | readonly string[],
     keepJoint: (name) => !HUMAN_DROP.test(name),
     targetHeight: HUMAN_HEIGHT,
     triangles: 6000,
+    // a buzzed cut is a thin cap over the scalp: simplified, it opens holes that show the skin (P10-30)
+    keepWhole: /^Hair_Buzzed/,
     bake: {
       regions: HUMAN_REGIONS,
       materials: [

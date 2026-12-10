@@ -16,7 +16,7 @@ import { attachToBone, bakeSlots, bakeTextureRegions, budgetOf, checkCharacterBu
 
 const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 /** The body × hair-style models (P10-08): one GLB each, sharing one profile per body. */
-const HUMAN_MODELS = ['human-m-parted', 'human-m-buzzed', 'human-m-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'];
+const HUMAN_MODELS = ['human-m-parted', 'human-m-buzzed', 'human-m-parted-beard', 'human-m-buzzed-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'];
 
 /**
  * A tiny character: a skeleton root → hand → finger, a skinned "body" (two materials) weighted to the hand and finger,
@@ -503,10 +503,15 @@ describe('human pipeline (P10-01)', () => {
     }
   });
 
-  it('the committed humans, if built, fit the character budget (≤ 25 joints, 1 draw call)', () => {
+  it('every human model is committed (a missing or stale file fails here, never skips), and the old bald beard model is gone (P10-30)', () => {
+    const dir = join(root, 'client/public/assets/characters');
+    for (const id of HUMAN_MODELS) expect(existsSync(join(dir, `${id}.glb`)), `${id}.glb is missing: run npm run assets:build`).toBe(true);
+    expect(existsSync(join(dir, 'human-m-beard.glb')), 'human-m-beard.glb is stale').toBe(false);
+  });
+
+  it('the committed humans fit the character budget (≤ 25 joints, 1 draw call, ≤ 6,000 triangles)', () => {
     for (const id of HUMAN_MODELS) {
       const f = join(root, 'client/public/assets/characters', `${id}.glb`);
-      if (!existsSync(f)) continue;
       const s = summariseGlb(f);
       expect(s.joints, id).toBeLessThanOrEqual(25);
       expect(s.primitives, id).toBe(1);
@@ -516,15 +521,15 @@ describe('human pipeline (P10-01)', () => {
     }
   });
 
-  it('the committed humans keep the slot masks flat: no triangle mixes skin, hair and shirt (P10-08)', async () => {
+  it('the committed humans keep the slot masks flat: no triangle mixes skin, hair, shirt and eyes (P10-08, P10-28)', async () => {
     const nodeIO = await io();
     for (const id of HUMAN_MODELS) {
       const f = join(root, 'client/public/assets/characters', `${id}.glb`);
-      if (!existsSync(f)) continue;
+      expect(existsSync(f), `${id}.glb is missing`).toBe(true);
       const doc = await nodeIO.read(f);
       for (const prim of doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())) {
         const idx = prim.getIndices()!;
-        for (const name of ['_TINT', '_SKIN', '_HAIR']) {
+        for (const name of ['_TINT', '_SKIN', '_HAIR', '_BLINK']) {
           const a = prim.getAttribute(name);
           expect(a, `${id} ${name}`).not.toBeNull();
           for (let t = 0; t + 2 < idx.getCount(); t += 3) {
@@ -536,12 +541,35 @@ describe('human pipeline (P10-01)', () => {
     }
   });
 
+  it('every human has a _BLINK mask on its eyes only: some vertices at 1, the rest at 0, and none shared with the hair or skin (P10-28)', async () => {
+    const nodeIO = await io();
+    for (const id of HUMAN_MODELS) {
+      const doc = await nodeIO.read(join(root, 'client/public/assets/characters', `${id}.glb`));
+      const prim = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
+      const blink = prim.getAttribute('_BLINK');
+      expect(blink, `${id}: no _BLINK (a stale build?)`).not.toBeNull();
+      const skin = prim.getAttribute('_SKIN')!;
+      const hair = prim.getAttribute('_HAIR')!;
+      const tint = prim.getAttribute('_TINT')!;
+      let ones = 0;
+      for (let i = 0; i < blink!.getCount(); i++) {
+        const b = blink!.getScalar(i);
+        expect(b === 0 || b === 1, `${id} vertex ${i}: _BLINK ${b}`).toBe(true);
+        if (b === 1) {
+          ones++;
+          expect(skin.getScalar(i) + hair.getScalar(i) + tint.getScalar(i), `${id} vertex ${i}: an eye vertex that is also skin, hair or shirt`).toBe(0);
+        }
+      }
+      expect(ones, `${id}: eye vertices`).toBeGreaterThanOrEqual(8);
+    }
+  });
+
   it('the committed characters total at most 3 MB, and each human has its hair-style models next to one profile per body', () => {
     const dir = join(root, 'client/public/assets/characters');
     const glbs = listAssetFiles(root, ['client/public/assets/characters']).filter((f) => f.endsWith('.glb'));
     const bytes = glbs.reduce((n, f) => n + readFileSync(join(root, f)).length, 0);
     expect(bytes).toBeLessThanOrEqual(3 * 1024 * 1024);
-    for (const id of HUMAN_MODELS) if (existsSync(join(dir, `${id}.glb`))) expect(existsSync(join(dir, `${id.slice(0, 7)}.json`)), id).toBe(true);
+    for (const id of HUMAN_MODELS) expect(existsSync(join(dir, `${id.slice(0, 7)}.json`)), id).toBe(true);
   });
 });
 

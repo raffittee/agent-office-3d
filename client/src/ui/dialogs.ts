@@ -95,13 +95,7 @@ function themeCard(entry: ThemeEntry, selected: boolean, onPick: () => void): HT
   card.title = look.pack.description ?? look.name;
   card.setAttribute('aria-pressed', String(selected));
   const pic = el('span', 'ui-theme-pic');
-  if (entry.thumbnail) {
-    const img = el('img');
-    img.src = entry.thumbnail;
-    img.alt = '';
-    img.loading = 'lazy';
-    pic.append(img);
-  } else {
+  const swatch = () => {
     const room = look.roomTheme(0);
     const floor = look.floor('room', 'marble').color;
     pic.style.background = `linear-gradient(180deg, ${look.background} 0 18%, ${room.wall.base} 18% 46%, ${room.wall.trim} 46% 49%, ${floor} 49% 100%)`;
@@ -111,8 +105,17 @@ function themeCard(entry: ThemeEntry, selected: boolean, onPick: () => void): HT
       d.style.background = look.roomTheme(s).accent;
       dots.append(d);
     }
-    pic.append(dots);
-  }
+    pic.replaceChildren(dots);
+  };
+  if (entry.thumbnail) {
+    const img = el('img');
+    img.src = entry.thumbnail;
+    img.alt = '';
+    img.loading = 'lazy';
+    // a thumbnail that fails to load (missing file, a browser without WebP) falls back to the swatch
+    img.addEventListener('error', swatch, { once: true });
+    pic.append(img);
+  } else swatch();
   card.append(pic, el('span', 'ui-theme-name', look.name));
   card.addEventListener('click', onPick);
   return card;

@@ -39,9 +39,9 @@ export const OUTFITS: readonly string[] = [
   '#9c5a66',
 ];
 
-/** The hair styles built for each body (scripts/assets/sources.ts); the model id is `human-<body>-<style>`. */
+/** The hair styles built for each body (scripts/assets/sources.ts; the beards are worn with a hairstyle, P10-30); the model id is `human-<body>-<style>`. */
 export const HAIR_STYLES: Record<'m' | 'f', readonly string[]> = {
-  m: ['parted', 'buzzed', 'beard'],
+  m: ['parted', 'buzzed', 'parted-beard', 'buzzed-beard'],
   f: ['buns', 'long', 'buzzed'],
 };
 

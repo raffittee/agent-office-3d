@@ -5,7 +5,7 @@
 // slots a character's appearance recolors), ≤ 25 joints (no fingers), meshopt compression.
 import { type AnimationSampler, type Document, type Node, type Primitive, type Skin } from '@gltf-transform/core';
 import { EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune, resample, simplify, weld } from '@gltf-transform/functions';
+import { dedup, meshopt, prune, resample, simplifyPrimitive, weld } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 import { decodePng } from './png';
 
@@ -322,13 +322,22 @@ export function mergeSkinned(doc: Document, name = 'Character'): void {
 
 /**
  * Reduces every primitive by the same ratio so the document has about `targetTris` triangles (meshopt's simplifier,
- * after welding identical vertices; it may stop above the target where seams or small parts can't collapse).
+ * after welding identical vertices; it may stop above the target where seams or small parts can't collapse). The meshes
+ * whose name matches `keep` are left whole and the rest take a bigger cut to pay for them (P10-30: a buzzed cut is a thin
+ * cap over the scalp, and at 40% of its triangles it opened skin-coloured holes in the crown).
  */
-export async function decimate(doc: Document, targetTris: number): Promise<{ before: number; after: number }> {
+export async function decimate(doc: Document, targetTris: number, keep?: RegExp): Promise<{ before: number; after: number }> {
   await MeshoptSimplifier.ready;
   const before = budgetOf(doc).triangles;
   if (before > targetTris) {
-    await doc.transform(weld(), simplify({ simplifier: MeshoptSimplifier, ratio: targetTris / before, error: 1 }), prune({ keepAttributes: true }));
+    await doc.transform(weld());
+    const trisOf = (p: Primitive) => Math.floor((p.getIndices()?.getCount() ?? p.getAttribute('POSITION')?.getCount() ?? 0) / 3);
+    const prims = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives().map((p) => ({ p, kept: !!keep && keep.test(m.getName()) })));
+    const keptTris = prims.filter((x) => x.kept).reduce((n, x) => n + trisOf(x.p), 0);
+    const restTris = prims.filter((x) => !x.kept).reduce((n, x) => n + trisOf(x.p), 0);
+    const ratio = Math.min(1, Math.max(0.05, (targetTris - keptTris) / Math.max(1, restTris)));
+    for (const x of prims) if (!x.kept) simplifyPrimitive(x.p, { simplifier: MeshoptSimplifier, ratio, error: 1 });
+    await doc.transform(prune({ keepAttributes: true }));
   }
   return { before, after: budgetOf(doc).triangles };
 }

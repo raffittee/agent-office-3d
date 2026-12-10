@@ -135,12 +135,14 @@ export interface CharacterBuild {
   profile: Omit<CharacterProfile, 'file' | 'asset' | 'height' | 'scale'>;
   /** Human characters (P10-01): textures baked into palette regions instead of material colours (bakeSlots). */
   bake?: { regions: Record<string, string> } & RegionBakeOptions;
-  /** A part (hairstyle) from a local source, merged onto `bone`. */
-  hair?: { source: string; file: string; bone: string };
+  /** The parts (a hairstyle, and a beard on top of it) from a local source, each merged onto `bone`. */
+  hair?: { source: string; file: string | readonly string[]; bone: string };
   /** Clips retargeted from another rig's source (the body has none). */
   anim?: { source: string } & RetargetOptions;
   /** Triangle target for decimation (none = keep the model's own). */
   triangles?: number;
+  /** Parts (by mesh name) that decimation leaves whole; the rest of the model takes a bigger cut to pay for them. */
+  keepWhole?: RegExp;
   /**
    * Several builds can share one profile (the hair-style variants of a body, P10-08): the profile's name (default: the
    * build's id) and the GLB its `file` names (default: this build's own).
@@ -189,18 +191,24 @@ const HUMAN_REGIONS = { skin: '#c99a76', hair: '#4b3527', top: '#e6e6e6', bottom
 
 /** Skin and hair ship neutral and are recoloured per character by their own slot (`_SKIN`, `_HAIR`; render3d/rig.ts). */
 const HUMAN_PAINT = { skin: '#ffffff', hair: '#ffffff' };
-const HUMAN_SLOTS = { _SKIN: ['skin'], _HAIR: ['hair'] };
+/**
+ * `_BLINK` (P10-28) marks the eye mesh (iris and sclera): the renderer mixes it toward the skin colour while a character
+ * blinks. The eyebrows are in the hair slot and stay.
+ */
+const HUMAN_SLOTS = { _SKIN: ['skin'], _HAIR: ['hair'], _BLINK: ['eyes', 'sclera'] };
 
 /**
  * The hair styles built for each body (the pack's own names), so the variants are `human-m-parted`, `human-m-buzzed`,
- * `human-m-beard`, `human-f-buns`, `human-f-long` and `human-f-buzzed`. core/appearance.ts HAIR_STYLES lists the same
- * styles (test/assets.test.ts checks the committed files). The first style of a body is the one its profile names.
+ * `human-m-parted-beard`, `human-m-buzzed-beard`, `human-f-buns`, `human-f-long` and `human-f-buzzed` (P10-30: the beard
+ * is its own part, worn with a hairstyle). core/appearance.ts HAIR_STYLES lists the same styles (test/assets.test.ts
+ * checks the committed files). The first style of a body is the one its profile names.
  */
 const HAIR_STYLES = {
   m: [
     ['parted', 'Hair_SimpleParted.gltf'],
     ['buzzed', 'Hair_Buzzed.gltf'],
-    ['beard', 'Hair_Beard.gltf'],
+    ['parted-beard', ['Hair_SimpleParted.gltf', 'Hair_Beard.gltf']],
+    ['buzzed-beard', ['Hair_Buzzed.gltf', 'Hair_Beard.gltf']],
   ],
   f: [
     ['buns', 'Hair_Buns.gltf'],
@@ -225,7 +233,7 @@ const HUMAN_ARMS = { typeLift: 0.35, raiseLift: 1, elbow: 0.5, raiseElbow: -1 };
  * `seat` (P10-07): measured on the built model at HUMAN_HEIGHT (test/characters.test.ts checks it): the sit clip puts
  * the hips this far behind the root, and lifting the root by `up` puts the seat of the trousers on a 0.46 m seat.
  */
-function human(body: 'm' | 'f', style: string, hair: string, source: string, bodyMaterial: RegExp, seat: { back: number; up: number }): CharacterBuild {
+function human(body: 'm' | 'f', style: string, hair: string | readonly string[], source: string, bodyMaterial: RegExp, seat: { back: number; up: number }): CharacterBuild {
   return {
     id: `human-${body}-${style}`,
     profileName: `human-${body}`,
@@ -234,6 +242,8 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
     keepJoint: (name) => !HUMAN_DROP.test(name),
     targetHeight: HUMAN_HEIGHT,
     triangles: 6000,
+    // a buzzed cut is a thin cap over the scalp: simplified, it opens holes that show the skin (P10-30)
+    keepWhole: /^Hair_Buzzed/,
     bake: {
       regions: HUMAN_REGIONS,
       materials: [
@@ -241,10 +251,13 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
         [/^MI_Eyes/, ['eyes', 'sclera']],
         [bodyMaterial, ['skin', 'bottom']],
       ],
-      // long sleeves and trousers; neck, head and hands stay skin
+      // long sleeves and trousers; neck, head and hands stay skin. The head and neck are skin by joint, not by texel: the
+      // face texture's dark lips and eye corners are nearer the trouser colour than the skin colour, and read as navy holes
+      // (P10-30, seen in the close-ups of the beard)
       clothes: {
         material: bodyMaterial,
         joints: [
+          [/^(Head|neck_)/, 'skin'],
           [/^(spine_|clavicle_|upperarm_|lowerarm_)/, 'top'],
           [/^(pelvis|thigh_|calf_)/, 'bottom'],
           [/^(foot_|ball_)/, 'shoes'],
@@ -263,7 +276,7 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
     },
     profile: {
       seat,
-      clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sit: 'Sitting_Idle_Loop', yes: 'Idle_Talking_Loop', dance: 'Dance_Loop' },
+      clips: { idle: 'Idle_Loop', walk: 'Walk_Loop', run: 'Jog_Fwd_Loop', sit: 'Sitting_Idle_Loop', yes: 'Idle_Talking_Loop', dance: 'Dance_Loop', ...HUMAN_STRIDE },
       bones: {
         hips: 'pelvis',
         spine: 'spine_01',
@@ -287,6 +300,18 @@ function human(body: 'm' | 'f', style: string, hair: string, source: string, bod
   };
 }
 
+/**
+ * Stride matching (P10-29): the ground speed (office m/s: the clip's foot travel times the profile's scale) that the walk
+ * and run clips cover, so the renderer plays them at (real speed / this). Set by hand from a measurement (the sole's travel
+ * during the stance, both feet averaged: test/characters.test.ts measures it with the three mixer and asserts these
+ * within 10%). The subagent's 0.86 scale is applied at runtime, not here. Human walks are rounded up a little (measured
+ * 0.89 to 0.91): at 0.9 the sim's 1.6 m/s would sit on the renderer's clamp (STRIDE_MAX) for nearly every walker. The human
+ * jog clip is a long-striding run (measured 5.3 m/s; the sim runs at 3): 5.0 lets the sim's speed land on the floor of
+ * the clamp (STRIDE_MIN) instead of under it.
+ */
+const ROBOT_STRIDE = { walkSpeed: 1.15, runSpeed: 2.1 };
+const HUMAN_STRIDE = { walkSpeed: 0.95, runSpeed: 5.0 };
+
 const ROBOT_FINGERS = /^(Middle|Thumb|Index|Ring|Palm1|Palm3)/;
 
 export const CHARACTERS: CharacterBuild[] = [
@@ -298,7 +323,7 @@ export const CHARACTERS: CharacterBuild[] = [
     profile: {
       // the sit clip puts the hips 0.18 m behind the root and the body's underside 0.23 m above it (P10-07, measured)
       seat: { back: 0.18, up: 0.235 },
-      clips: { idle: 'Idle', walk: 'Walking', run: 'Running', sit: 'Sitting', wave: 'Wave', yes: 'Yes', no: 'No', thumbsUp: 'ThumbsUp', dance: 'Dance', jump: 'Jump' },
+      clips: { idle: 'Idle', walk: 'Walking', run: 'Running', sit: 'Sitting', wave: 'Wave', yes: 'Yes', no: 'No', thumbsUp: 'ThumbsUp', dance: 'Dance', jump: 'Jump', ...ROBOT_STRIDE },
       holdClips: ['sit'],
       bones: {
         hips: 'Hips',

@@ -62,4 +62,19 @@ The spike found three things the plan didn't assume:
   breaks the 1-draw-call rule) and over one packed `VEC3` mask (that changes every pipeline step and rebuilds the
   robot). A model without `_SKIN`/`_HAIR` (the robot) gets the one-mask shader. `test/assets.test.ts` checks that no
   triangle mixes slots.
-- The "beard" style is the pack's beard-only model: it reads as a bald head with a beard.
+- The "beard" style was the pack's beard-only model: it read as a bald head with a beard. P10-30 replaced it.
+
+### Consequences added by P10-28 to P10-30 (people polish)
+
+- **Hair plus beard.** A build's `hair` takes a list of parts, each baked like the body and merged onto the `Head` bone,
+  so the male models are `human-m-{parted,buzzed,parted-beard,buzzed-beard}` (the beard is worn with a hairstyle) and
+  `human-m-beard` is gone. The whole character is still decimated by one ratio to 6,000 triangles, so a beard takes its
+  share from the body. Hair counts are per body (`HAIR_STYLE_COUNTS`: male 4, female 3); an old Boss `hair: 2` is now the
+  first beard variant. The close-ups also showed navy patches on the lips and eye corners (the face texture's dark texels
+  snapped to the trouser colour), so the head and neck are now skin by joint, like the sleeves and trousers are clothes by joint.
+- **A fourth mask, `_BLINK`,** marks the eye mesh (iris and sclera). The shader mixes the eyes toward the skin colour
+  while a character blinks (colour only, no squash: the mesh has no per-eye centre before skinning). Eyebrows are hair and
+  stay. No morph targets, joints or draw calls are added.
+- **Stride matching.** The profile's `clips.walkSpeed` and `runSpeed` are the ground speeds (office m/s) the clips cover,
+  measured with the three mixer (`test/characters.test.ts`); the renderer plays the walk and run clips at the real ground
+  speed over them (clamped 0.6 to 1.7).

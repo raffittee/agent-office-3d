@@ -119,6 +119,17 @@ Screenshots: [`humans/office-30-human-6k.png`](humans/office-30-human-6k.png),
 5. Only `human-m` is shown (`?humans=1`). `human-f` is built and committed but not wired; variety (body, skin, hair,
    palette) is P10-07.
 
+## Known issues (P10-30 review)
+
+- **Buzzed hair (fixed).** `Hair_Buzzed` and `Hair_BuzzedFemale` are thin caps (about 830 triangles). Decimated to the body's 40%
+  they opened skin-coloured holes in the crown, which read as bald spots at close zoom. The build now leaves those parts whole
+  (`keepWhole` in `scripts/assets/sources.ts`) and the body takes a slightly bigger cut to stay at 6,000 triangles
+  ([`p10-30-buzzed-fixed.png`](../progress/shots/p10-30-buzzed-fixed.png), before and after).
+- **Jagged neckline (open).** The skin/shirt boundary on the neck is a sawtooth, visible only at the closest zoom. It comes from
+  the source mesh's triangulation and from decimation, which ignores the region of a vertex. Tried and dropped: classifying the
+  region by summed joint weights (same sawtooth, wider skin wedge on the shoulders) and locking the borders in the simplifier
+  (no effect: the body is one primitive). A real fix means a smooth cut in the shader or simplifying with attributes; not cheap.
+
 ## Not measured here
 
 - **fps on a real GPU.** Open `/?humans=1&stats=1` with 30 sessions on your machine, and compare with `/?stats=1`

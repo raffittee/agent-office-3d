@@ -747,16 +747,27 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
 - [x] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
   free pack has none).
   Done: `core/appearance.ts` (8 skin tones, 8 hair colours, 12 shirt colours clear of the alert hue, `appearanceFor`,
-  `bossAppearance`); six models, `human-m-{parted,buzzed,beard}` and `human-f-{buns,long,buzzed}` (about 155 KB each),
+  `bossAppearance`); six models, `human-m-{parted,buzzed,beard}` (the beard became `-parted-beard` and `-buzzed-beard` in P10-30) and `human-f-{buns,long,buzzed}` (about 155 KB each),
   sharing one profile per body; `_SKIN` and `_HAIR` recolour masks beside `_TINT` (ADR 0008); the Boss maps its look
   onto the same tables; `BossLook` ranges tightened (skin 0–7, hair 0–2, accessory 0); `deltaE` moved to
   `shared/color.ts`. No accessories (the pack has none). Shots: `docs/progress/shots/p10-08-*.png`.
 - [x] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
   Done: the library clips (since P10-01) and the retuned arm layers (P10-07).
   - [x] retuned layers (seated typing, raised hand, per-model arm tuning)
-  - [ ] blinking (the faces are baked colour regions; needs eyelids or a morph, not done)
-  - [ ] stride matching (walk speed against the clip's stride, not done)
-- [ ] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`.
+  - [x] blinking (P10-28: a baked `_BLINK` mask darkens the eye region to the skin tone, `render3d/blink.ts`)
+  - [x] stride matching (P10-29: the clip's playback rate follows the real speed, `render3d/stride.ts`, clamp 0.6–2.0)
+- [x] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`. Done on `feat/p10-10-theme-refresh` (the
+  four packs other than modern; owner review round 1 of 2 pending). Golden floors per theme (`GOLDEN_BY_THEME`,
+  `scripts/shot.mjs`, shots forced to `season=none`); baseline in `docs/progress/theme-baseline.md`; shots
+  `docs/progress/shots/p10-10-*`; notes in `docs/art-direction.md` and `docs/themes.md`.
+  - [x] cabin: honey wood instead of saturated orange-brown, lighter trim, rugs and chairs; golden 151/154/100/61 → 163/162/109/69
+  - [x] industrial: the darkest pack lifted (near-black concrete, trim and metal to warm stone and greys, brick softened); 85/84/66/46 → 148/148/103/69
+  - [x] startup: white walls to warm cream, accent from pink to violet (clear of the "needs you" magenta); 177/177/121/77 → 174/175/122/79
+  - [x] traditional: grey-purple carpet and navy cubicles and chairs lightened, warm-white tubes at night; 145/146/101/65 → 161/163/114/75
+  - [x] visual review fixes: traditional ceiling strips only over rooms (no slabs floating over the corridor, no glowing empty
+    areas at night; 161/163/112/72); startup pavement `#d9dde3` → `#aaa7a3` (no pale night pavement) and calmer rug colours
+    (170/170/117/75); thumbnails now 400 x 250 WebP, about 20 KB each instead of 230 KB PNGs (`npm run shot -- --thumbs`,
+    `theme:check` fails one over 100 KB, the picker falls back to its swatch if one fails to load)
 - [x] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip. — done: the tokens
   and dark mode (P10-02), the HUD (`ui/hud.ts`, `hud-model.ts`: Walk `G`, Next needs you `J` with a count in the
   reserved alert hue only when somebody waits, Ambient `H`; 44 px chips, `aria-pressed`, sits above the activity
@@ -858,6 +869,28 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   (`'director' | 'player'`); invalid commands return false and change nothing; `walk-mode` flips the control; `go`,
   `visit` and `return` queue steps on `boss.ch.queue` that wait for the Boss runner (P10-17); `commands.test.ts` reruns
   the honesty check with commands flowing (agents identical).
+
+- [x] **P10-28 Blinking** (S) — the people blink at random intervals (the eyes close to the lid colour, no morph
+  targets needed); off under reduced motion.
+  Done: `render3d/blink.ts` (`BlinkState`: 2.5 to 6 s gaps from the seed, ~150 ms, 12% doubles; asleep = closed, reduced
+  motion = open, a long gap restarts the schedule) and a per-character `uBlink` over the `_blink` eye mask (colour only: eyes mix
+  to the skin colour x 0.8), updated only while on screen. Visible at the closest zoom (faintly, on light skin) and
+  clearly in the drawer and close-ups; not at the overview zoom. Shots: `docs/progress/shots/p10-28-blink-*.png`.
+- [x] **P10-29 Stride matching** (S) — walk and run clip speed follows the character's real ground speed, so feet
+  don't skate.
+  Done: `render3d/stride.ts` (`StrideTracker`, `strideScale`, clamp 0.6 to 1.7, teleport guard), `RigView` sets the walk and run
+  `timeScale` from the position deltas (elapsed = `pending`, reset when hidden); `clips.walkSpeed`/`runSpeed` in the profiles
+  (robot 1.15/2.1, humans 0.95/5.0 office m/s), checked against the real clips within 10% in `test/characters.test.ts`.
+- [x] **P10-30 Hair plus beard** (S) — male models get a hairstyle together with the beard instead of a bald head with a
+  beard (`human-m-*-beard`).
+  Done: `human-m-{parted,buzzed,parted-beard,buzzed-beard}` (the build merges a list of hair parts onto `Head`; ≤ 6,000
+  triangles, 23 joints, 1 draw call each; `human-m-beard` removed); the `_BLINK` eye mask for P10-28 built in the same
+  rebuild (all six human GLBs once, ~1.1 MB in all); per-body hair counts (`HAIR_STYLE_COUNTS` m 4, f 3; Boss `hair` 0–3);
+  the profile-name regex `^human-[mf]`. Existing seeds change hairstyle (3 to 4 male models); the Boss's `hair: 2` is
+  now `parted-beard`. Shot: `docs/progress/shots/p10-30-beards.png`.
+  Review fix: the buzzed cuts (`Hair_Buzzed*`, thin caps) are no longer decimated (`keepWhole`), so no skin shows through
+  the crown; the body takes a slightly bigger cut to stay at 6,000 triangles. Shot: `p10-30-buzzed-fixed.png`. The jagged
+  neckline stays a known issue (`docs/spikes/humans.md`).
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

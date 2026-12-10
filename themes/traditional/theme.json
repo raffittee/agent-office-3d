@@ -6,40 +6,40 @@
   "description": "Carpet tiles, cubicles, fluorescent strip lights, wooden desks, filing cabinets, a water cooler and framed certificates on the walls.",
   "author": "Agent Office contributors",
   "license": "CC0-1.0",
-  "thumbnail": "thumb.png",
+  "thumbnail": "thumb.webp",
   "layout": { "template": "corridor", "wallHeight": 2.7 },
-  "palette": { "base": "#e9e2d0", "accent": "#2f5d50", "background": "#d9d4c7" },
+  "palette": { "base": "#efe9da", "accent": "#2f5d50", "background": "#e2ddd0" },
   "materials": {
-    "floor": { "preset": "carpet", "color": "#a3adbb" },
-    "corridorFloor": { "preset": "carpet", "color": "#b0a68f" },
-    "coreFloor": { "preset": "tile", "color": "#ddd6c6" },
-    "loungeFloor": { "preset": "carpet", "color": "#a08c74" },
-    "wall": { "preset": "plaster", "color": "#e8e1cf" },
-    "exteriorWall": { "preset": "plaster", "color": "#d8cfb8" },
-    "trim": { "color": "#7a5c3e" },
-    "ground": { "color": "#bdb5a3" }
+    "floor": { "preset": "carpet", "color": "#c3cad3" },
+    "corridorFloor": { "preset": "carpet", "color": "#cfc5af" },
+    "coreFloor": { "preset": "tile", "color": "#ece6d8" },
+    "loungeFloor": { "preset": "carpet", "color": "#c8b498" },
+    "wall": { "preset": "plaster", "color": "#f1eadb" },
+    "exteriorWall": { "preset": "plaster", "color": "#e5dbc6" },
+    "trim": { "color": "#c8ad90" },
+    "ground": { "color": "#d0c9b8" }
   },
-  "lighting": { "ambient": "#f4f8ff", "ground": "#a9a291", "ambientIntensity": 2.0, "sun": { "color": "#ffffff", "intensity": 1.4 }, "practicals": "fluorescent" },
-  "kit": { "top": "#8a5a35", "frame": "#4a3b2e", "seat": "#2f4f6f" },
+  "lighting": { "ambient": "#fff9ef", "ground": "#bdb6a4", "ambientIntensity": 2.0, "sun": { "color": "#fff6e6", "intensity": 1.3 }, "practicals": "warm" },
+  "kit": { "top": "#b98c60", "frame": "#8c7b69", "seat": "#7096bb" },
   "furniture": {
-    "desk": { "procedural": "cubicle", "colors": { "body": "#9aa0a6" } },
-    "desk_back": { "procedural": "cubicle", "colors": { "body": "#9aa0a6" } },
+    "desk": { "procedural": "cubicle", "colors": { "body": "#cdd2d7" } },
+    "desk_back": { "procedural": "cubicle", "colors": { "body": "#cdd2d7" } },
     "sofa": { "procedural": "tufted" },
     "armchair": { "procedural": "tufted" },
-    "filing_cabinet": { "colors": { "body": "#a7a9a3" } },
-    "meeting_table": { "colors": { "top": "#6e4528" } },
-    "reception_desk": { "colors": { "body": "#5e3c22", "top": "#d8cfb8" } }
+    "filing_cabinet": { "colors": { "body": "#d0d2cc" } },
+    "meeting_table": { "colors": { "top": "#a97d55" } },
+    "reception_desk": { "colors": { "body": "#9d724a", "top": "#ece3cd" } }
   },
   "decor": [
-    { "kind": "fluorescent", "on": "everywhere", "density": 0.8 },
+    { "kind": "fluorescent", "on": "rooms", "density": 0.6 },
     { "kind": "certificates", "on": "everywhere", "density": 0.6 },
-    { "kind": "wainscot", "on": "everywhere", "color": "#8a6a4a" }
+    { "kind": "wainscot", "on": "everywhere", "color": "#d2b99f" }
   ],
   "roomVariants": [
-    { "accent": "#2f5d50", "carpet": "#8fa392", "chair": "#2f4f6f" },
-    { "accent": "#7a2e3a", "carpet": "#a8868a", "chair": "#5a2a30" },
-    { "accent": "#2e4a7a", "carpet": "#8b9bb8", "chair": "#2e3f5e" },
-    { "accent": "#a57c2a", "carpet": "#b3a47f", "chair": "#4a4030" },
-    { "accent": "#5f5f5f", "carpet": "#9ea1a6", "chair": "#3a3c40" }
+    { "accent": "#2f5d50", "carpet": "#b7c9b8", "chair": "#7096bb" },
+    { "accent": "#7a2e3a", "carpet": "#d1b0b3", "chair": "#aa6670" },
+    { "accent": "#2e4a7a", "carpet": "#b6c4de", "chair": "#6a7fac" },
+    { "accent": "#a57c2a", "carpet": "#d6c9a4", "chair": "#9e8e6c" },
+    { "accent": "#5f5f5f", "carpet": "#c6c9ce", "chair": "#8c9098" }
   ]
 }

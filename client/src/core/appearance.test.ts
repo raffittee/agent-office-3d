@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALERT_HUE, ALERT_MIN_DELTA_E, deltaE } from '../../../shared/color';
 import { hash32 } from '../../../shared/hash';
-import { HAIR_STYLE_COUNT, SKIN_COUNT } from '../../../shared/profile';
+import { HAIR_STYLE_COUNTS, SKIN_COUNT } from '../../../shared/profile';
 import { appearanceFor, bossAppearance, HAIR_COLORS, HAIR_STYLES, humanModels, OUTFITS, SKIN_TONES } from './appearance';
 
 const MODELS = humanModels();
@@ -14,8 +14,8 @@ describe('appearance tables', () => {
     expect(SKIN_TONES).toHaveLength(SKIN_COUNT);
     expect(HAIR_COLORS).toHaveLength(8);
     expect(OUTFITS).toHaveLength(12);
-    expect(HAIR_STYLES.m).toHaveLength(HAIR_STYLE_COUNT);
-    expect(HAIR_STYLES.f).toHaveLength(HAIR_STYLE_COUNT);
+    expect(HAIR_STYLES.m).toHaveLength(HAIR_STYLE_COUNTS.m);
+    expect(HAIR_STYLES.f).toHaveLength(HAIR_STYLE_COUNTS.f);
     for (const c of [...SKIN_TONES, ...HAIR_COLORS, ...OUTFITS]) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   });
 
@@ -24,7 +24,7 @@ describe('appearance tables', () => {
   });
 
   it('name one model per hair style and body', () => {
-    expect(MODELS).toEqual(['human-m-parted', 'human-m-buzzed', 'human-m-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed']);
+    expect(MODELS).toEqual(['human-m-parted', 'human-m-buzzed', 'human-m-parted-beard', 'human-m-buzzed-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed']);
   });
 });
 
@@ -53,8 +53,9 @@ describe('appearanceFor', () => {
     }
     for (const look of ['m', 'f'] as const) {
       const c = count((s) => appearanceFor(s, look, MODELS).model);
-      expect(new Set(c.keys()).size, look).toBe(3);
-      for (const [k, n] of c) expect(n, k).toBeGreaterThan(1000 / 3 / 1.6);
+      const styles = HAIR_STYLES[look].length;
+      expect(new Set(c.keys()).size, look).toBe(styles);
+      for (const [k, n] of c) expect(n, k).toBeGreaterThan(1000 / styles / 1.6);
     }
   });
 
@@ -73,7 +74,12 @@ describe('appearanceFor', () => {
 describe('the Boss', () => {
   it("maps the profile's skin, hair style and colours onto the male body", () => {
     const a = bossAppearance({ skin: 3, hair: 2, hairColor: '#3b2a20', outfit: '#2f4f6f', accessory: 0 }, MODELS);
-    expect(a).toEqual({ model: 'human-m-beard', skin: SKIN_TONES[3], hair: '#3b2a20', outfit: '#2f4f6f' });
+    expect(a).toEqual({ model: 'human-m-parted-beard', skin: SKIN_TONES[3], hair: '#3b2a20', outfit: '#2f4f6f' });
+  });
+
+  it('reaches all four male styles through the hair index 0 to 3', () => {
+    const models = [0, 1, 2, 3].map((hair) => bossAppearance({ skin: 0, hair, hairColor: '#000000', outfit: '#000000', accessory: 0 }, MODELS).model);
+    expect(models).toEqual(['human-m-parted', 'human-m-buzzed', 'human-m-parted-beard', 'human-m-buzzed-beard']);
   });
 
   it('clamps a hand-edited index into the table instead of throwing', () => {

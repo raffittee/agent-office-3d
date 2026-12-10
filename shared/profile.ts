@@ -26,7 +26,9 @@ export const PROFILE_MAX_BYTES = 4096;
 export const NAME_MAX = 32;
 /** The appearance tables' sizes (client/src/core/appearance.ts tests that they match): skin tones, hair styles per body. */
 export const SKIN_COUNT = 8;
-export const HAIR_STYLE_COUNT = 3;
+export const HAIR_STYLE_COUNTS = { m: 4, f: 3 } as const;
+/** The loosest valid Boss `hair` range: the Boss is a male body today, and a female Boss would only use the first three. */
+export const HAIR_STYLE_COUNT = Math.max(HAIR_STYLE_COUNTS.m, HAIR_STYLE_COUNTS.f);
 /** There are no accessories yet (v2 has no outfits or dress codes): index 0 only, "none". */
 export const ACCESSORY_COUNT = 1;
 const LOOK_COUNTS = { skin: SKIN_COUNT, hair: HAIR_STYLE_COUNT, accessory: ACCESSORY_COUNT } as const;

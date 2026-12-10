@@ -180,7 +180,7 @@ describe('/api/profile', () => {
 
   function request(method: string, body?: string, headers: Record<string, string> = { 'Content-Type': 'application/json' }): Promise<{ status: number; json: unknown; headers: http.IncomingHttpHeaders }> {
     return new Promise((ok, fail) => {
-      const req = http.request({ host: '127.0.0.1', port, path: '/api/profile', method, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+      const req = http.request({ host: '127.0.0.1', port, path: '/api/profile', method, agent: false, headers: { Host: `127.0.0.1:${port}`, ...headers } }, (res) => {
         let text = '';
         res.setEncoding('utf8');
         res.on('data', (c: string) => (text += c));

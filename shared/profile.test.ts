@@ -47,7 +47,7 @@ describe('validateProfile', () => {
     ['a fractional index', { ...valid(), look: { ...valid().look, hair: 1.5 } }],
     ['a huge index', { ...valid(), look: { ...valid().look, accessory: 1e9 } }],
     ['a skin past the eight tones', { ...valid(), look: { ...valid().look, skin: 8 } }],
-    ['a hair style past the three styles', { ...valid(), look: { ...valid().look, hair: 3 } }],
+    ['a hair style past the four styles', { ...valid(), look: { ...valid().look, hair: 4 } }],
     ['an accessory (there are none)', { ...valid(), look: { ...valid().look, accessory: 1 } }],
     ['an unknown top-level field', { ...valid(), email: 'me@example.com' }],
     ['an unknown look field', { ...valid(), look: { ...valid().look, hat: 1 } }],
@@ -55,6 +55,10 @@ describe('validateProfile', () => {
     const r = validateProfile(input);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.error).toEqual(expect.any(String));
+  });
+
+  it('accepts every hair style 0 to 3 (the four male models, P10-30)', () => {
+    for (const hair of [0, 1, 2, 3]) expect(validateProfile({ ...valid(), look: { ...valid().look, hair } }).ok, `hair ${hair}`).toBe(true);
   });
 
   it('does not let __proto__ through', () => {

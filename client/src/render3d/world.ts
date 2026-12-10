@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { t } from '../../../shared/i18n';
 import type { BossLook } from '../../../shared/profile';
-import { setMotion, type MotionSetting } from '../a11y';
+import { reducedMotion, setMotion, type MotionSetting } from '../a11y';
 import { DEFAULT_WORLD_OPTIONS, migrateCharacters, type CharacterSetting, type WorldOptions } from '../core/options';
 import { BOSS_ID } from '../core/boss/ids';
 import { Sim } from '../core/sim/sim';
@@ -230,6 +230,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
         const models = new Map<string, RigModel>(list);
         const r = new RigView(models, (c) => appearanceOf(set, c, bossLook));
         r.castShadows = parts.shadows;
+        r.reducedMotion = reducedMotion;
         r.providerColors = chars.providerColors;
         r.gain = rigGain;
         r.rim = rigRim;

@@ -9,6 +9,8 @@ import { FURNITURE_KINDS } from '../../client/src/core/vocab';
 import { ALERT_HUE, ALERT_MIN_DELTA_E, deltaE } from '../../client/src/ui/tokens';
 
 export const PACK_BUDGET_BYTES = 15 * 1024 * 1024;
+/** The picker shows a thumbnail at about 130 px: anything over this is an unscaled screenshot (P10-10). */
+export const THUMB_BUDGET_BYTES = 100 * 1024;
 
 export interface PackReport {
   dir: string;
@@ -63,6 +65,7 @@ export function checkPack(dir: string): PackReport {
   if (pack.id !== folder) report.problems.push(`id "${pack.id}" must match the folder name "${folder}"`);
   const files = [...Object.values(pack.furniture ?? {}).map((f) => f?.model), pack.thumbnail].filter((f): f is string => !!f);
   for (const f of files) if (!existsSync(join(dir, f))) report.problems.push(`${f}: file not found in the pack`);
+  if (pack.thumbnail && existsSync(join(dir, pack.thumbnail)) && statSync(join(dir, pack.thumbnail)).size > THUMB_BUDGET_BYTES) report.problems.push(`${pack.thumbnail}: over ${THUMB_BUDGET_BYTES / 1024} KB; render it with npm run shot -- --thumbs (400 x 250 WebP)`);
   report.problems.push(...alertClashes(pack));
   if (report.bytes > PACK_BUDGET_BYTES) report.problems.push(`the pack is ${(report.bytes / 1048576).toFixed(1)} MB (budget 15 MB)`);
   return report;

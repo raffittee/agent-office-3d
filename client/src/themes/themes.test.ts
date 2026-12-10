@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../shared/protocol';
 import { validateTheme, type ThemePack } from '../../../shared/theme';
+import cabinJson from '../../../themes/cabin/theme.json';
 import industrialJson from '../../../themes/industrial/theme.json';
 import modernJson from '../../../themes/modern/theme.json';
 import startupJson from '../../../themes/startup/theme.json';
@@ -20,7 +21,7 @@ import { fitModel, modelYaw } from '../render3d/models-fit';
 import { TILE_M } from '../render3d/units';
 import { floorSurface, mix, resolveLook, shade } from './look';
 
-const packs = [modernJson, industrialJson, traditionalJson, startupJson] as unknown as ThemePack[];
+const packs = [modernJson, industrialJson, traditionalJson, startupJson, cabinJson] as unknown as ThemePack[];
 const looks = packs.map(resolveLook);
 const byId = (id: string) => looks.find((l) => l.id === id)!;
 
@@ -48,12 +49,12 @@ describe('resolveLook', () => {
     expect(floorSurface('corridor')).toBe('corridorFloor');
     expect(floorSurface('reception')).toBe('coreFloor');
     const ind = byId('industrial');
-    expect(ind.floor('room', 'marble')).toEqual({ color: '#9a9993', pattern: 'concrete' });
+    expect(ind.floor('room', 'marble')).toEqual({ color: '#d8d5cc', pattern: 'concrete' });
     expect(ind.floor('lounge', 'carpet').pattern).toBe('wood');
     // the street and the grass outside aren't themed
     expect(ind.floor('corridor', 'grass').color).toBe('#8fbf6a');
     expect(ind.wall('reception', { base: '#ffffff' }).pattern).toBe('brick');
-    expect(ind.wall('room', { base: '#ffffff', exterior: true }).color).toBe('#9a5a44');
+    expect(ind.wall('room', { base: '#ffffff', exterior: true }).color).toBe('#cfa994');
     expect(ind.roomTheme(0).wall.pattern).toBe('brick');
   });
 
@@ -65,12 +66,12 @@ describe('resolveLook', () => {
       }
     }
     const st = byId('startup').roomTheme(0);
-    expect(st.chairVariant).toBe('#ff4f8b');
+    expect(st.chairVariant).toBe('#9a82ff');
   });
 
   it('lighting and practicals', () => {
     expect(byId('industrial').lighting.practical).toBe('#ffb45e');
-    expect(byId('startup').lighting.practical).toBe('#ff4f8b');
+    expect(byId('startup').lighting.practical).toBe('#7b5cff');
     expect(byId('modern').lighting.intensity).toBe(1.9);
   });
 
@@ -102,17 +103,17 @@ describe('kit styles', () => {
 
   it('themes recolor by role; a room\'s hex variant wins over the theme', () => {
     const ind = byId('industrial');
-    expect(furnitureParts('desk', 'wood', ind.kit).find((p) => p.role === 'top')!.color).toBe('#a77b4f');
+    expect(furnitureParts('desk', 'wood', ind.kit).find((p) => p.role === 'top')!.color).toBe('#d4a878');
     expect(furnitureParts('desk', '#123456', ind.kit).find((p) => p.role === 'top')!.color).toBe('#123456');
     expect(furnitureParts('office_chair', '#abcdef', ind.kit).filter((p) => p.role === 'seat').every((p) => p.color === '#abcdef')).toBe(true);
-    expect(furnitureParts('office_chair', 'blue', ind.kit).find((p) => p.role === 'seat')!.color).toBe('#5a3e2b');
+    expect(furnitureParts('office_chair', 'blue', ind.kit).find((p) => p.role === 'seat')!.color).toBe('#a98160');
   });
 
   it("the boss desk takes the theme's top color, the boss chair its palette accent; a pack's own colors win", () => {
     const ind = byId('industrial');
     const top = furnitureParts('boss_desk', undefined, ind.kit).filter((p) => p.role === 'top');
     expect(top.length).toBeGreaterThan(0);
-    expect(top.every((p) => p.color === '#a77b4f')).toBe(true);
+    expect(top.every((p) => p.color === '#d4a878')).toBe(true);
     // 1.5× a desk: the boss desk is three tiles wide
     expect(Math.max(...furnitureParts('boss_desk').map((p) => p.x1))).toBeGreaterThan(2 * TILE_M);
     for (const look of looks) {

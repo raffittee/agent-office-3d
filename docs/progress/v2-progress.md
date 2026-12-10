@@ -12,12 +12,19 @@ the phase.
 - [ ] Slice 1: run `/?humans=1&stats=1` on your GPU and note the fps (30 sessions; compare with `/?stats=1`, the robot) in `docs/spikes/humans.md`.
 - [ ] Look at the humans: [office, 30 humans](../spikes/humans/office-30-human-6k.png) vs
   [robots](../spikes/humans/office-30-robot.png), [close-up](../spikes/humans/closeup-6k-desk.png). Faces are a few
-  pixels wide at the closest zoom: judge them on your screen with `npm run demo` and `/?humans=1`.
+  pixels wide at the closest zoom: judge them on your screen with `npm run demo` (people are the default now; `?robots=1` for the robots).
 - [ ] Slice 2: judge the golden shots, round 1 of 2.
 - [ ] People are now the default characters. Judge [the 13:30 office](shots/merged-wave3-golden-1330.png),
   [variety](shots/p10-08-variety.png), [typing close-up](shots/p10-07-typing.png): faces/hands are small, 1.55 m height
-  vs the desks, the "beard" style is beard-only (no hair), jagged shirt hem. Settings → Characters switches People /
+  vs the desks, jagged shirt hem and a sawtooth neckline at the closest zoom (known, see docs/spikes/humans.md). Settings → Characters switches People /
   Robots / Simple shapes. Compare fps with `/?stats=1` vs `/?robots=1&stats=1` on your GPU.
+- [ ] **Round 1 of 2 of the theme refresh and the people polish** (PR into `phase-10`): look at
+  [cabin](shots/p10-10-cabin-day.png) / [industrial](shots/p10-10-industrial-day.png) /
+  [startup](shots/p10-10-startup-day.png) / [traditional](shots/p10-10-traditional-day.png) (and the `-night.png`
+  twins), the [four beards](shots/p10-30-beards.png), the [buzzed-hair fix](shots/p10-30-buzzed-fixed.png) and the
+  [blink pair](shots/p10-28-blink-closed.png). Questions: is the saturated brick and wood now warm and soft enough?
+  Startup: violet neon with calmer rugs, or do you want the pink back (and a weaker "needs you")? Traditional at night:
+  warm-white tubes OK? Watch a live blink at the closest zoom, and a walking subagent for skating.
 - [ ] The request card next to the agent: [shots/p10-24-card.png](shots/p10-24-card.png). Try it with
   `AGENT_OFFICE_INTERACTIVE=1`: click a waiting agent.
 - [ ] Look at the Boss's corner: [shots/p10-22-boss-corner-1330.png](shots/p10-22-boss-corner-1330.png),
@@ -45,6 +52,15 @@ the phase.
 - [ ] Art direction round 1: judge `docs/progress/shots/p10-02-round1-*`. That's the four golden shots, the UI in light
   and dark, and Settings → Boss; the questions are in [docs/art-direction.md](../art-direction.md). The "needs you"
   colour is now magenta-pink `#cf2f8b`, no longer orange.
+
+- [ ] **Theme refresh, round 1 of 2 (P10-10, branch `feat/p10-10-theme-refresh`).** Judge cabin, industrial, startup and
+  traditional by day and night: [cabin](shots/p10-10-cabin-day.png) / [night](shots/p10-10-cabin-night.png) ·
+  [industrial](shots/p10-10-industrial-day.png) / [night](shots/p10-10-industrial-night.png) ·
+  [startup](shots/p10-10-startup-day.png) / [night](shots/p10-10-startup-night.png) ·
+  [traditional](shots/p10-10-traditional-day.png) / [night](shots/p10-10-traditional-night.png) (`?theme=<id>&season=none`;
+  all of them with software WebGL). Questions: still too orange (brick and wood render saturated)? Startup's accent moved
+  from pink to violet so only "needs you" is pink: keep? Traditional's tube lights are warm white at night: keep? See
+  [art-direction.md](../art-direction.md) "Themes in v0.2".
 
 ## Log
 
@@ -182,3 +198,28 @@ the phase.
 - **Everything that needs you is in "Needs the owner" at the top of this file.** Nothing else can move without you,
   except the deferred work: P10-04 post-fx, P10-10 theme refresh, blinking and stride matching, the SVG icon set, and
   the sidebar default.
+
+### 2026-12-10 (people polish and theme refresh, in progress)
+
+- Branch `feat/p10-28-people-polish` (from `phase-10`; PR #14 stays separate). Design:
+  `docs/superpowers/specs/2026-12-10-people-and-themes-polish-design.md` (+ Engineer review R1–R11); plan:
+  `docs/superpowers/plans/2026-12-10-people-and-themes-polish.md`.
+- Two tracks were started in parallel: **people** (Tasks 1→3: stride P10-29, beard + `_BLINK` rebuild P10-30, blinking
+  P10-28) in the main checkout, and **themes** (Task 4, P10-10) in a worktree on branch `feat/p10-10-theme-refresh`.
+- **If you are resuming:** check `git log` on both branches and `git worktree list`; resume any unfinished agent with
+  SendMessage (or start the remaining task from the plan); merge `feat/p10-10-theme-refresh` into
+  `feat/p10-28-people-polish` when both are done; run `/team-verify` (lean: QA + UI/UX); then open a PR into
+  `phase-10` (stacked on PR #14). Don't merge anything to `main`.
+
+### 2026-12-10 11:00: people polish and theme refresh built, verified, PR open
+
+- **P10-29 stride** (clips follow the real ground speed; clamp 0.6–2.0), **P10-30 hair plus beard** (4 male models, two
+  with a beard; `human-m-beard` gone; head/neck skin fix; buzzed hair no longer shows skin flecks), **P10-28 blinking**
+  (colour-only lid via a `_BLINK` mask; faint at the closest zoom, not visible at overview zoom), **P10-10 theme refresh**
+  (cabin, industrial, startup, traditional; per-theme golden floors; 400x250 WebP thumbnails, 22 KB each).
+- Verified (lean team: QA + UI/UX): 1191 tests pass, theme:check passes, golden floors hold for all five themes. QA
+  found one minor hardening gap (fixed). The UI/UX review found two must-fixes and six should-fixes; all fixed except
+  the sawtooth neckline (documented in `docs/spikes/humans.md`).
+- Existing male agents may get a different hairstyle (3 → 4 male models); noted in the CHANGELOG.
+- **Next:** the owner's round-1 review (see "Needs the owner"). Then `npm run release -- 0.2.0` and the merges (PR #14
+  into `main`, and this PR into `phase-10`, in that order or this one first).

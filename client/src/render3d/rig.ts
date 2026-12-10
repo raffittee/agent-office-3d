@@ -4,7 +4,8 @@
 // subagent lanyard, held items) placed from bone matrices so they cost a fixed number of draw calls. The Boss's tint is
 // the owner's outfit, and it wears no badge (P10-13). Several models can share one view: each character gets the one its
 // Appearance names (P10-07/08: body and hair style from the seed), and each model's profile tunes the seat and the arm
-// layers. Three recolour slots per model, by vertex mask: the shirt (`_tint`), the skin (`_skin`) and the hair (`_hair`).
+// layers. Three recolour slots per model, by vertex mask: the shirt (`_tint`), the skin (`_skin`) and the hair (`_hair`); a
+// fourth mask, `_blink`, marks the eyes, which close to the skin colour for a blink (P10-28, blink.ts).
 // Reads the sim's characters; never writes them. Falls back to capsule people (characters.ts) until the model loads.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -19,7 +20,9 @@ import { SEAT_FOOT_DY } from '../core/layout/builder';
 import { TILE, type HeldItem, type Pose } from '../core/vocab';
 import { BOSS_ID } from '../core/boss/ids';
 import { characterColors, dirYaw, isSeatedPose, poseRig, SEAT_Y, turnTowards, wearsBadge } from './pose';
+import { BlinkState } from './blink';
 import { addRim, type RimUniform } from './rim';
+import { StrideTracker } from './stride';
 import { mx, mz } from './units';
 
 export interface RigModel {
@@ -29,7 +32,7 @@ export interface RigModel {
 
 /**
  * Loads a character's GLB (meshopt-compressed) and its profile. The hair-style variants of a body share one profile:
- * `loadRigModel(base, 'human-m-beard', 'human-m')` reads `human-m.json` and `human-m-beard.glb`.
+ * `loadRigModel(base, 'human-m-parted-beard', 'human-m')` reads `human-m.json` and `human-m-parted-beard.glb`.
  */
 export async function loadRigModel(base: string, id: string, profileId = id): Promise<RigModel> {
   const res = await fetch(`${base}/${profileId}.json`);
@@ -42,7 +45,7 @@ export async function loadRigModel(base: string, id: string, profileId = id): Pr
 
 /** The models to load for the rigged settings: model id → the profile it shares. */
 export const RIG_MODELS: Record<'humans' | 'robots', Record<string, string>> = {
-  humans: Object.fromEntries(humanModels().map((m) => [m, m.replace(/-[a-z]+$/, '')])),
+  humans: Object.fromEntries(humanModels().map((m) => [m, m.replace(/^(human-[mf]).*$/, '$1')])),
   robots: { robot: 'robot' },
 };
 
@@ -126,28 +129,30 @@ interface Slots {
 /**
  * One material per character: vertex colors, with the masks recolored by the slot colours. `_tint` = the shirt;
  * `_skin` and `_hair` (the humans' extra masks) only when the model has them. Regions are disjoint and flat per
- * triangle, so the slots never blend.
+ * triangle, so the slots never blend. `_blink` (the eyes) mixes toward the skin colour, a shade darker (0.8), by `uBlink`
+ * (0 open, 1 closed; this character's own uniform, set only while it is on screen).
  */
-function tintedMaterial(base: THREE.Material, slots: Slots, rim: RimUniform, masks: boolean): THREE.MeshLambertMaterial {
+function tintedMaterial(base: THREE.Material, slots: Slots, rim: RimUniform, masks: boolean, blink: { value: number }): THREE.MeshLambertMaterial {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   if ('color' in base && base.color instanceof THREE.Color) m.color.copy(base.color);
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uTint = { value: slots.top };
     shader.uniforms.uSkin = { value: slots.skin };
     shader.uniforms.uHair = { value: slots.hair };
+    shader.uniforms.uBlink = blink;
     shader.vertexShader =
-      `attribute float _tint;\n${masks ? 'attribute float _skin;\nattribute float _hair;\nvarying vec3 vSlots;\n' : 'varying float vTint;\n'}` +
-      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n ${masks ? 'vSlots = vec3(_tint, _skin, _hair);' : 'vTint = _tint;'}`);
+      `attribute float _tint;\n${masks ? 'attribute float _skin;\nattribute float _hair;\nattribute float _blink;\nvarying vec4 vSlots;\n' : 'varying float vTint;\n'}` +
+      shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n ${masks ? 'vSlots = vec4(_tint, _skin, _hair, _blink);' : 'vTint = _tint;'}`);
     shader.fragmentShader =
-      `uniform vec3 uTint;\n${masks ? 'uniform vec3 uSkin;\nuniform vec3 uHair;\nvarying vec3 vSlots;\n' : 'varying float vTint;\n'}` +
+      `uniform vec3 uTint;\n${masks ? 'uniform vec3 uSkin;\nuniform vec3 uHair;\nuniform float uBlink;\nvarying vec4 vSlots;\n' : 'varying float vTint;\n'}` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         masks
-          ? '#include <color_fragment>\n diffuseColor.rgb *= mix(mix(mix(vec3(1.0), uTint, vSlots.x), uSkin, vSlots.y), uHair, vSlots.z);'
+          ? '#include <color_fragment>\n diffuseColor.rgb *= mix(mix(mix(vec3(1.0), uTint, vSlots.x), uSkin, vSlots.y), uHair, vSlots.z);\n diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * uSkin * 0.8, vSlots.w * uBlink);'
           : '#include <color_fragment>\n diffuseColor.rgb *= mix(vec3(1.0), uTint, vTint);',
       );
   };
-  m.customProgramCacheKey = () => (masks ? 'agent-office-tint-slots' : 'agent-office-tint');
+  m.customProgramCacheKey = () => (masks ? 'agent-office-tint-slots-blink' : 'agent-office-tint');
   // the night rim light (rim.ts): one more term in the same shader, still one material per character
   addRim(m, rim);
   return m;
@@ -176,6 +181,13 @@ interface Rigged {
   gain: number;
   /** Accumulated time for reduced-rate updates. */
   pending: number;
+  /** The ground speed the walk and run clips follow (P10-29). */
+  stride: StrideTracker;
+  /** Blinking (P10-28): this character's state, its shader uniform, and the time since it was last on screen. */
+  blink: BlinkState;
+  blinkU: { value: number };
+  blinkIdle: number;
+  hasBlink: boolean;
   sub: boolean;
   provider: string;
 }
@@ -253,6 +265,8 @@ export class RigView {
   set rim(v: number) {
     this.rimUniform.value = v;
   }
+  /** Is motion reduced now? (world.ts sets `reducedMotion` from a11y.ts; this file stays free of DOM types.) No blinking when it is. */
+  reducedMotion: () => boolean = () => false;
   /** The sun casts shadows: characters cast them (set before the first sync). */
   castShadows = false;
   private readonly fallback: RigModel;
@@ -325,6 +339,19 @@ export class RigView {
     return r ? { top: `#${r.slots.top.getHexString()}`, skin: `#${r.slots.skin.getHexString()}`, hair: `#${r.slots.hair.getHexString()}` } : null;
   }
 
+  /** A character's eye-closed amount now (0 open to 1 closed; P10-28), or null when it isn't drawn here. */
+  blinkOf(id: string): number | null {
+    return this.chars.get(id)?.blinkU.value ?? null;
+  }
+
+  /** What the stride matching does to a character now (P10-29): the clip playing, its time scale and the ground speed (m/s). */
+  strideOf(id: string): { clip: RigClip | null; timeScale: number; speed: number } | null {
+    const r = this.chars.get(id);
+    if (!r) return null;
+    const a = r.current ? r.actions[r.current] : undefined;
+    return { clip: r.current, timeScale: a ? a.getEffectiveTimeScale() : 1, speed: r.stride.speed() };
+  }
+
   private create(c: Character): Rigged {
     const look = this.appearance(c);
     const model = this.models.get(look.model) ?? this.fallback;
@@ -338,7 +365,8 @@ export class RigView {
     if (!mesh) throw new Error('character model has no skinned mesh');
     const sm = mesh as THREE.SkinnedMesh;
     const slots: Slots = { top: new THREE.Color(look.outfit), skin: new THREE.Color(look.skin), hair: new THREE.Color(look.hair) };
-    const material = tintedMaterial(sm.material as THREE.Material, slots, this.rimUniform, sm.geometry.hasAttribute('_skin'));
+    const blinkU = { value: 0 };
+    const material = tintedMaterial(sm.material as THREE.Material, slots, this.rimUniform, sm.geometry.hasAttribute('_skin'), blinkU);
     sm.material = material;
     sm.frustumCulled = false;
     sm.castShadow = this.castShadows;
@@ -350,7 +378,8 @@ export class RigView {
     }
     const mixer = new THREE.AnimationMixer(root);
     const actions: Rigged['actions'] = {};
-    for (const [k, name] of Object.entries(profile.clips) as [RigClip, string][]) {
+    for (const [k, name] of Object.entries(profile.clips) as [RigClip, string | number][]) {
+      if (typeof name !== 'string') continue; // walkSpeed and runSpeed are numbers, not clips
       const clip = gltf.animations.find((a) => a.name === name);
       if (!clip) continue;
       const a = mixer.clipAction(clip);
@@ -365,14 +394,16 @@ export class RigView {
     this.root.add(root);
     const clip = new Map<THREE.Bone, THREE.Quaternion>();
     for (const b of Object.values(bones)) if (b) clip.set(b, b.quaternion.clone());
-    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, slots, base: material.color.clone(), gain: 1, pending: 0, sub: c.info.kind === 'sub', provider: c.info.provider };
+    return { model, root, mesh: sm, mixer, actions, current: null, bones, clip, yaw: dirYaw(c.dir), material, slots, base: material.color.clone(), gain: 1, pending: 0, stride: new StrideTracker(), blink: new BlinkState(c.info.seed), blinkU, blinkIdle: 0, hasBlink: sm.geometry.hasAttribute('_blink'), sub: c.info.kind === 'sub', provider: c.info.provider };
   }
 
   private play(r: Rigged, clip: RigClip): void {
     if (r.current === clip) return;
     const next = r.actions[clip] ?? r.actions.idle!;
     const prev = r.current ? r.actions[r.current] : undefined;
-    next.reset().setEffectiveWeight(1).fadeIn(0.25).play();
+    // the stride scale (below) only ever applies to the clip that is playing, so every clip starts at its own speed: a
+    // crossfade out of a walk never leaves a sped-up clip behind
+    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(0.25).play();
     if (prev && prev !== next) prev.fadeOut(0.25);
     r.current = clip;
   }
@@ -422,6 +453,8 @@ export class RigView {
         this.chars.set(c.id, r);
       }
       const show = c.alpha > 0.02 && !c.inside;
+      // hidden (a stall, a closed elevator, faded out): the character may come back somewhere else, which is no walk
+      if (!show) r.stride.reset();
       // off-screen characters aren't drawn (and animate at a quarter of the rate, below)
       const onScreen = show && visible(c);
       r.root.visible = onScreen;
@@ -431,20 +464,31 @@ export class RigView {
         r.material.color.copy(r.base).multiplyScalar(this.gain);
       }
       r.yaw = turnTowards(r.yaw, dirYaw(c.dir), dt * 10);
+      // blink only while drawn: the uniform keeps its value off screen, and the time away arrives as one step that
+      // restarts the schedule (no burst of catch-up blinks, no jump when the person comes back)
+      r.blinkIdle += dt;
+      if (onScreen && r.hasBlink) {
+        r.blinkU.value = r.blink.step(r.blinkIdle, { reducedMotion: this.reducedMotion(), asleep: c.pose === 'sleep' || c.icon === 'zzz' });
+        r.blinkIdle = 0;
+      }
       const seated = isSeatedPose(c.pose, c.seated);
       const base = baseClipFor(c.pose, c.seated, (k) => !!r!.actions[k]);
       this.play(r, base);
+      const prof = r.model.profile;
+      const k = (r.sub ? 0.86 : 1) * Math.min(1, 0.4 + c.alpha * 0.6);
       // off-screen characters animate at a quarter of the rate (P3-06)
       r.pending += dt;
       if (onScreen || this.frame % 4 === 0) {
+        // the ground speed is read over the time since the last update (r.pending), not this frame's dt (P10-29)
+        r.stride.sample(mx(c.x + c.offX), mz(c.y + c.offY), r.pending, k);
+        if (base === 'walk') r.actions.walk?.setEffectiveTimeScale(r.stride.timeScale(prof.clips.walkSpeed ?? 0));
+        else if (base === 'run' && r.actions.run) r.actions.run.setEffectiveTimeScale(r.stride.timeScale(prof.clips.runSpeed ?? 0));
         for (const [bone, q] of r.clip) bone.quaternion.copy(q);
         r.mixer.update(r.pending);
         r.pending = 0;
         for (const [bone, q] of r.clip) q.copy(bone.quaternion);
         if (onScreen) this.layer(r, c, base, seated);
       }
-      const prof = r.model.profile;
-      const k = (r.sub ? 0.86 : 1) * Math.min(1, 0.4 + c.alpha * 0.6);
       r.root.scale.setScalar(prof.scale * k);
       rootPosition(c, seated, r.yaw, k, prof.seat, r.root.position);
       r.root.rotation.set(0, r.yaw, 0);

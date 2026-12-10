@@ -7,21 +7,24 @@ import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { CharacterProfile } from '../shared/character-profile';
 import type { AgentInfo } from '../shared/protocol';
 import { BOSS_ID } from '../client/src/core/boss/ids';
 import { SEAT_FOOT_DY } from '../client/src/core/layout/builder';
 import type { Appearance } from '../client/src/core/appearance';
+import { RUN_SPEED, WALK_SPEED } from '../client/src/core/constants';
 import { Character } from '../client/src/core/sim/character';
 import { TILE, type Dir, type Pose } from '../client/src/core/vocab';
 import { SEAT_Y } from '../client/src/render3d/pose';
-import { RigView, type RigModel } from '../client/src/render3d/rig';
-import { mx, mz } from '../client/src/render3d/units';
+import { RIG_MODELS, RigView, type RigModel } from '../client/src/render3d/rig';
+import { strideScale } from '../client/src/render3d/stride';
+import { mx, mz, UNIT_M } from '../client/src/render3d/units';
 
 const DIR = join(resolve(fileURLToPath(new URL('..', import.meta.url))), 'client/public/assets/characters');
 
-/** A model: its GLB, and the profile it shares (the hair-style variants of a body share one: human-m-beard → human-m). */
+/** A model: its GLB, and the profile it shares (the hair-style variants of a body share one: human-m-parted-beard → human-m). */
 async function load(id: string, profileId = id): Promise<RigModel> {
   const profile = JSON.parse(readFileSync(join(DIR, `${profileId}.json`), 'utf8')) as CharacterProfile;
   const buf = readFileSync(join(DIR, profileId === id ? profile.file : `${id}.glb`));
@@ -94,14 +97,16 @@ function seatOfPants(root: THREE.Object3D, hips: THREE.Vector3): number {
 }
 
 /** Every committed model: the robot, and each body in each hair style. */
-const IDS = ['robot', 'human-m-parted', 'human-m-buzzed', 'human-m-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'] as const;
+const IDS = ['robot', 'human-m-parted', 'human-m-buzzed', 'human-m-parted-beard', 'human-m-buzzed-beard', 'human-f-buns', 'human-f-long', 'human-f-buzzed'] as const;
+/** The profile a model shares: every human body has one (`human-m`, `human-f`), whatever its hair style (R6). */
+const profileOf = (id: string): string => id.replace(/^(human-[mf]).*$/, '$1');
 const models = new Map<string, RigModel>();
 const look = (model: string): Appearance => ({ model, skin: '#c68b62', hair: '#3b2a20', outfit: '#5b7f5c' });
 /** A view of one model. */
 const viewOf = (id: string, appearance: (c: Character) => Appearance = () => look(id)) => new RigView(new Map([[id, models.get(id)!]]), appearance);
 
 beforeAll(async () => {
-  for (const id of IDS) models.set(id, await load(id, id.replace(/-[a-z]+$/, '')));
+  for (const id of IDS) models.set(id, await load(id, profileOf(id)));
 });
 
 describe('seated characters on the committed models (P10-07)', () => {
@@ -132,7 +137,7 @@ describe('seated characters on the committed models (P10-07)', () => {
     expect(pants).toBeLessThan(SEAT_Y + 0.04);
   });
 
-  for (const id of ['human-m-parted', 'human-m-beard', 'human-f-buns', 'human-f-buzzed'] as const) {
+  for (const id of ['human-m-parted', 'human-m-parted-beard', 'human-m-buzzed-beard', 'human-f-buns', 'human-f-buzzed'] as const) {
     it(`${id} typing: hands at the desk in front, never at shoulder height`, () => {
       const rig = viewOf(id);
       const { c } = seated('typist', 'down', 'type');
@@ -168,12 +173,289 @@ describe('seated characters on the committed models (P10-07)', () => {
     expect(rig.paintOf(BOSS_ID)).toEqual({ top: '#a84a2a', skin: '#8a5a3c', hair: '#d2b06a' });
   });
 
-  it('every human model carries the three recolour masks, and the robot only the shirt (one shader each)', () => {
+  it('every human model carries the three recolour masks and the _blink mask, and the robot only the shirt (one shader each)', () => {
     for (const id of IDS) {
       const mesh = models.get(id)!.gltf.scene.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
       expect(mesh.geometry.hasAttribute('_tint'), id).toBe(true);
       expect(mesh.geometry.hasAttribute('_skin'), id).toBe(id !== 'robot');
       expect(mesh.geometry.hasAttribute('_hair'), id).toBe(id !== 'robot');
+      // GLTFLoader lower-cases custom attribute names; a stale build without the eye mask fails here
+      expect(mesh.geometry.hasAttribute('_blink'), `${id} _blink`).toBe(id !== 'robot');
     }
+  });
+
+  it('every hair-style variant of a body maps to that body\'s profile, and its GLB loads with it (R6)', () => {
+    expect(profileOf('human-m-parted-beard')).toBe('human-m');
+    expect(profileOf('human-m-buzzed-beard')).toBe('human-m');
+    expect(profileOf('human-f-long')).toBe('human-f');
+    expect(RIG_MODELS.humans['human-m-parted-beard']).toBe('human-m');
+    expect(RIG_MODELS.humans['human-m-buzzed-beard']).toBe('human-m');
+    expect(RIG_MODELS.humans['human-f-long']).toBe('human-f');
+    expect(Object.keys(RIG_MODELS.humans)).toEqual(IDS.filter((i) => i !== 'robot'));
+    for (const id of IDS.filter((i) => i !== 'robot')) expect(models.get(id)!.profile.file, id).toBe(`${profileOf(id)}-${profileOf(id) === 'human-m' ? 'parted' : 'buns'}.glb`);
+  });
+});
+
+// ---------------------------------------------------------------- stride matching (P10-29)
+
+/**
+ * The ground speed (office m/s) a clip's feet cover, measured on the real model with the three mixer: the sole's travel
+ * relative to the body while it is low (a stance), as a straight-line fit over the longest run of low frames, for the
+ * left and the right foot, averaged, times the profile's scale. The sole is the centroid of the 25 lowest vertices of
+ * each side in the bind pose, tracked through the skinning.
+ */
+function measureGroundSpeed(model: RigModel, clipName: string): number {
+  const root = cloneSkinned(model.gltf.scene);
+  const mesh = root.getObjectByProperty('isSkinnedMesh', true) as THREE.SkinnedMesh;
+  const clip = model.gltf.animations.find((a) => a.name === clipName)!;
+  const n = mesh.geometry.getAttribute('position').count;
+  const v = new THREE.Vector3();
+  root.updateMatrixWorld(true);
+  const bind: { i: number; x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    mesh.getVertexPosition(i, v);
+    bind.push({ i, x: v.x, y: v.y });
+  }
+  const mixer = new THREE.AnimationMixer(root);
+  mixer.clipAction(clip).play();
+  const FRAMES = 120;
+  const speeds: number[] = [];
+  for (const side of [1, -1]) {
+    const sole = bind.filter((b) => b.x * side > 0.02).sort((a, b) => a.y - b.y).slice(0, 25).map((b) => b.i);
+    const Y: number[] = [];
+    const Z: number[] = [];
+    for (let f = 0; f < FRAMES; f++) {
+      mixer.setTime((clip.duration * f) / FRAMES);
+      root.updateMatrixWorld(true);
+      let y = 0;
+      let z = 0;
+      for (const i of sole) {
+        mesh.getVertexPosition(i, v);
+        y += v.y;
+        z += v.z;
+      }
+      Y.push(y / sole.length);
+      Z.push(z / sole.length);
+    }
+    const lo = Math.min(...Y);
+    const low = Y.map((y) => y <= lo + 0.25 * (Math.max(...Y) - lo));
+    const start = low.indexOf(false);
+    let best: number[] = [];
+    let cur: number[] = [];
+    for (let q = 0; q < FRAMES; q++) {
+      const f = (start + q) % FRAMES;
+      if (low[f]) cur.push(f);
+      else {
+        if (cur.length > best.length) best = cur;
+        cur = [];
+      }
+    }
+    if (cur.length > best.length) best = cur;
+    const t = best.map((_, q) => (q * clip.duration) / FRAMES);
+    const z = best.map((f) => Z[f]!);
+    const mt = t.reduce((a, b) => a + b, 0) / t.length;
+    const mz = z.reduce((a, b) => a + b, 0) / z.length;
+    let num = 0;
+    let den = 0;
+    for (let q = 0; q < t.length; q++) {
+      num += (t[q]! - mt) * (z[q]! - mz);
+      den += (t[q]! - mt) ** 2;
+    }
+    speeds.push(Math.abs(num / den));
+  }
+  return ((speeds[0]! + speeds[1]!) / 2) * model.profile.scale;
+}
+
+describe('stride matching on the committed models (P10-29)', () => {
+  for (const id of ['robot', 'human-m-parted', 'human-f-long'] as const) {
+    for (const [kind, key] of [['walk', 'walkSpeed'], ['run', 'runSpeed']] as const) {
+      it(`${id}: the ${kind} clip's foot travel matches the profile's ${key} within 10% (office m/s, at the profile scale)`, () => {
+        const model = models.get(id)!;
+        const nominal = model.profile.clips[key];
+        expect(nominal, `${key} in ${id}'s profile`).toBeGreaterThan(0);
+        const measured = measureGroundSpeed(model, model.profile.clips[kind]!);
+        expect(Math.abs(nominal! - measured) / measured, `${id} ${kind}: profile ${nominal}, measured ${measured.toFixed(3)}`).toBeLessThan(0.1);
+      });
+    }
+  }
+
+  /** A walking character that moves `mps` m/s along x for `seconds`, synced at `hz`; `visible` as RigView takes it. */
+  function stroll(rig: RigView, c: Character, mps: number, seconds: number, hz: number, visible = true): void {
+    const dt = 1 / hz;
+    for (let i = 0; i < Math.round(seconds * hz); i++) {
+      c.x += (mps / UNIT_M) * dt;
+      rig.sync([c], dt, () => visible);
+    }
+  }
+  const walker = (id: string, over: Partial<AgentInfo> = {}): Character => {
+    const c = new Character(info(id, over));
+    c.x = 100;
+    c.y = 100;
+    c.pose = 'walk';
+    c.dir = 'right';
+    c.seated = false;
+    return c;
+  };
+
+  it('a person walking at the sim speed plays the walk clip at real speed / the clip speed', () => {
+    const rig = viewOf('human-m-parted');
+    const c = walker('w');
+    stroll(rig, c, WALK_SPEED * UNIT_M, 2, 60);
+    const s = rig.strideOf('w')!;
+    expect(s.clip).toBe('walk');
+    expect(s.speed).toBeCloseTo(WALK_SPEED * UNIT_M, 2);
+    expect(s.timeScale).toBeCloseTo(strideScale(WALK_SPEED * UNIT_M, models.get('human-m-parted')!.profile.clips.walkSpeed!), 2);
+  });
+
+  it('a running person plays the run clip at its own scale, and stopping goes back to speed 1 for idle', () => {
+    const rig = viewOf('human-f-long');
+    const c = walker('r');
+    c.pose = 'run';
+    stroll(rig, c, RUN_SPEED * UNIT_M, 2, 60);
+    const run = rig.strideOf('r')!;
+    expect(run.clip).toBe('run');
+    expect(run.timeScale).toBeCloseTo(strideScale(RUN_SPEED * UNIT_M, models.get('human-f-long')!.profile.clips.runSpeed!), 2);
+    c.pose = 'stand';
+    stroll(rig, c, 0, 0.5, 60);
+    const idle = rig.strideOf('r')!;
+    expect(idle.clip).toBe('idle');
+    expect(idle.timeScale, 'idle plays at its own speed').toBe(1);
+  });
+
+  it('every clip starts at its own speed: going from a fast walk to sitting never leaves a sped-up clip (crossfades do not pop)', () => {
+    const rig = viewOf('human-m-parted');
+    const c = walker('x');
+    stroll(rig, c, 1.7, 1, 60);
+    expect(rig.strideOf('x')!.timeScale).toBeGreaterThan(1.2);
+    c.pose = 'type';
+    c.seated = true;
+    stroll(rig, c, 0, 0.2, 60);
+    const s = rig.strideOf('x')!;
+    expect(s.clip).toBe('sit');
+    expect(s.timeScale).toBe(1);
+  });
+
+  it('a teleport (placed on a tile, an elevator exit) is not a speed (Review Focus 1)', () => {
+    for (const hz of [60, 15]) {
+      const rig = viewOf('human-m-parted');
+      const c = walker('t');
+      stroll(rig, c, 1.6, 1, hz);
+      let worst = 0;
+      c.x += 40 / UNIT_M; // 40 m away, in one frame
+      for (let i = 0; i < 5; i++) {
+        rig.sync([c], 1 / hz, () => true);
+        worst = Math.max(worst, rig.strideOf('t')!.speed);
+      }
+      expect(worst, `${hz} Hz`).toBeLessThan(RUN_SPEED * UNIT_M);
+      c.inside = true; // an elevator ride: hidden, then out somewhere else
+      stroll(rig, c, 0, 0.5, hz);
+      c.inside = false;
+      c.x += 25 / UNIT_M;
+      rig.sync([c], 1 / hz, () => true);
+      expect(rig.strideOf('t')!.speed, `${hz} Hz after the ride`).toBeLessThan(RUN_SPEED * UNIT_M);
+    }
+  });
+
+  it('a subagent (0.86 scale) at the same ground speed plays its clip faster, so its shorter stride does not skate (Review Focus 2)', () => {
+    const rig = viewOf('human-f-long');
+    const main = walker('m', { look: 'f' });
+    const sub = walker('s', { look: 'f', kind: 'sub' });
+    const dt = 1 / 60;
+    // 1.2 m/s: slow enough that neither clip sits on the clamp, so the ratio shows
+    for (let i = 0; i < 120; i++) {
+      main.x += (1.2 / UNIT_M) * dt;
+      sub.x += (1.2 / UNIT_M) * dt;
+      rig.sync([main, sub], dt, () => true);
+    }
+    const a = rig.strideOf('m')!.timeScale;
+    const b = rig.strideOf('s')!.timeScale;
+    expect(b / a).toBeCloseTo(1 / 0.86, 2);
+  });
+
+  it('an off-screen walker (quarter-rate updates) reads the same speed, from the elapsed time and not the frame time', () => {
+    const rig = viewOf('human-m-parted');
+    const c = walker('o');
+    stroll(rig, c, 1.6, 3, 60, false);
+    expect(rig.strideOf('o')!.speed).toBeCloseTo(1.6, 1);
+  });
+});
+
+// ---------------------------------------------------------------- blinking (P10-28)
+
+describe('blinking on the committed models (P10-28)', () => {
+  const standing = (id: string, over: Partial<AgentInfo> = {}): Character => {
+    const c = new Character(info(id, over));
+    c.x = 100;
+    c.y = 100;
+    c.pose = 'stand';
+    c.dir = 'down';
+    return c;
+  };
+  /** Runs `seconds` at 60 Hz and returns the eye-closed amount after each frame. */
+  function eyes(rig: RigView, c: Character, seconds: number, visible = true): number[] {
+    const out: number[] = [];
+    for (let i = 0; i < Math.round(seconds * 60); i++) {
+      rig.sync([c], 1 / 60, () => visible);
+      out.push(rig.blinkOf(c.id)!);
+    }
+    return out;
+  }
+
+  it('a person on screen blinks within 7 s, and the eyes are open the rest of the time', () => {
+    const rig = viewOf('human-m-parted');
+    const out = eyes(rig, standing('b', { seed: 77 }), 7);
+    expect(Math.max(...out)).toBeGreaterThan(0.95);
+    expect(out.filter((v) => v === 0).length).toBeGreaterThan(out.length * 0.8);
+  });
+
+  it('the robot has no eyes to close: its shader has no blink mask', () => {
+    const rig = viewOf('robot');
+    const out = eyes(rig, standing('r'), 8);
+    expect(Math.max(...out)).toBe(0);
+  });
+
+  it('a person asleep keeps their eyes closed, and wakes with them open', () => {
+    const rig = viewOf('human-f-long');
+    const { c } = seated('z', 'down', 'sleep', { look: 'f' });
+    expect(new Set(eyes(rig, c, 3).slice(1))).toEqual(new Set([1]));
+    c.pose = 'type';
+    expect(eyes(rig, c, 0.1)[0]).toBe(0);
+  });
+
+  it('nobody blinks under reduced motion, then they do again', () => {
+    const rig = viewOf('human-m-parted');
+    const c = standing('m', { seed: 5 });
+    rig.reducedMotion = () => true;
+    expect(Math.max(...eyes(rig, c, 20))).toBe(0);
+    rig.reducedMotion = () => false;
+    expect(Math.max(...eyes(rig, c, 8))).toBeGreaterThan(0.95);
+  });
+
+  it('an off-screen person does not blink, and comes back with the eyes open and no burst (Review Focus 4)', () => {
+    const rig = viewOf('human-m-parted');
+    const c = standing('o', { seed: 12 });
+    eyes(rig, c, 3);
+    const frozen = rig.blinkOf('o')!;
+    expect(Math.max(...eyes(rig, c, 30, false))).toBe(frozen);
+    const back = eyes(rig, c, 1.5);
+    expect(back[0]).toBe(0);
+    let blinks = 0;
+    for (let i = 1; i < back.length; i++) if (back[i - 1] === 0 && back[i]! > 0) blinks++;
+    expect(blinks).toBeLessThanOrEqual(2); // at most one blink, which may be a double
+  });
+
+  it('the shader reads the eye mask as the fourth slot and mixes toward the skin colour (a fresh program for a changed shader)', () => {
+    const rig = viewOf('human-m-parted');
+    const c = standing('s');
+    rig.sync([c], 0.1, () => true);
+    const material = (rig as unknown as { chars: Map<string, { material: THREE.MeshLambertMaterial }> }).chars.get('s')!.material;
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <color_fragment>\n#include <emissivemap_fragment>' };
+    material.onBeforeCompile(shader as never, undefined as never);
+    expect(shader.vertexShader).toContain('attribute float _blink;');
+    expect(shader.vertexShader).toContain('vSlots = vec4(_tint, _skin, _hair, _blink);');
+    expect(shader.fragmentShader).toContain('varying vec4 vSlots;');
+    expect(shader.fragmentShader).toContain('vSlots.w * uBlink');
+    expect(shader.uniforms.uBlink).toBeDefined();
+    expect(material.customProgramCacheKey()).toContain('blink');
   });
 });

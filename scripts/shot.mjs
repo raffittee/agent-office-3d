@@ -242,7 +242,11 @@ async function main() {
   } finally {
     await browser.close();
     server.kill();
-    rmSync(data, { recursive: true, force: true });
+    try {
+      rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch {
+      /* Chrome can still be flushing into the temp profile; a leftover temp folder is not a failed shot */
+    }
     if (process.exitCode) console.error(serverLog.slice(-2000));
   }
 }

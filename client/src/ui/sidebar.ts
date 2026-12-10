@@ -6,14 +6,18 @@ import { providerShape, shapeGlyph } from '../a11y';
 import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { displayRoomName, displayRoomPath } from '../core/display-names';
-import { el, iconButton, lineNodes } from './dom';
+import { el, iconButton, lineNodes, prefs } from './dom';
 import { icon } from './icons';
+import { sidebarCollapsedInitially } from './layout-prefs';
 import { agentLine, agentLineText, providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
+
+/** The localStorage key (under the app prefix) of the user's own collapse choice. */
+const SIDEBAR_PREF = 'sidebar';
 
 export interface Sidebar {
   el: HTMLElement;
   focusSearch(): void;
-  /** Collapse or expand the list (the ▾ button; `L`). */
+  /** Collapse or expand the list (the chevron button; `L`). */
   toggle(): void;
   /** Width covered on screen (for the camera's free area). */
   width(): number;
@@ -27,9 +31,9 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   search.type = 'search';
   search.placeholder = t('Search agents, rooms… ( / )');
   search.setAttribute('aria-label', t('Search agents and rooms'));
-  let collapsed = false;
-  const collapse = () => {
-    collapsed = !collapsed;
+  // a saved choice wins; on a first run the list starts collapsed in a narrow window (P10-32)
+  let collapsed = sidebarCollapsedInitially(prefs.get<{ collapsed?: boolean }>(SIDEBAR_PREF, {}).collapsed, innerWidth);
+  const showCollapsed = () => {
     root.classList.toggle('collapsed', collapsed);
     toggle.replaceChildren(icon(collapsed ? 'chevron-right' : 'chevron-down', { size: 18 }));
     const label = collapsed ? t('Expand the list (L)') : t('Collapse the list (L)');
@@ -37,8 +41,14 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
     toggle.setAttribute('aria-label', label);
     toggle.setAttribute('aria-expanded', String(!collapsed));
   };
+  // the button and `L`: the user's choice, which is saved (the automatic first-run choice is not)
+  const collapse = () => {
+    collapsed = !collapsed;
+    showCollapsed();
+    prefs.set(SIDEBAR_PREF, { collapsed });
+  };
   const toggle = iconButton('chevron-down', t('Collapse the list (L)'), collapse);
-  toggle.setAttribute('aria-expanded', 'true');
+  showCollapsed();
   head.append(search, toggle);
   const chips = el('div', 'ui-chips');
   const body = el('div', 'ui-side-body');

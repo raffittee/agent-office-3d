@@ -33,6 +33,11 @@ A new look, people instead of robots, and you in the office: the Boss.
 - **Ambient mode.** `H` hides the panels so you can just watch; `H` or Esc brings them back.
 - **Light and colour.** A clay-day and lamplight-night palette from one set of tokens, and a "needs you" colour
   (magenta-pink) that nothing else uses.
+- **Icons, not emoji.** The top bar, the details, the request card and the desktop widget bar use one set of line
+  icons that follow the light and dark palettes. (The little icon the agents send with each tool call is theirs, and
+  stays.)
+- **The list fits the window.** On a first run the sidebar starts collapsed in a window narrower than 1100 px and open
+  otherwise. Collapse or expand it yourself (the chevron, or `L`) and that choice is kept.
 - **Keyboard.** New: `J` (next agent that needs you), `L` (collapse the list), `G` (walk mode), `H` (ambient mode).
   Esc closes one layer per press: dialog, request card, walk mode, ambient mode, then the selection. Keys typed into a
   field or a dialog no longer reach the office.
@@ -59,7 +64,6 @@ A new look, people instead of robots, and you in the office: the Boss.
 - **Needs your GPU.** The 60 fps check was done in software rendering only. Open `/?stats=1` on your machine
   (`&robots=1` to compare with the robot).
 - A blink is faint at the closest office zoom on dark skin and not visible in the overview.
-- The panels still use emoji, not an icon set, and the sidebar starts open.
 - **The five themes were refreshed** for the new light and the people (Cozy Cabin, Industrial Loft, Startup and
   Traditional Office in particular: lighter, warmer, with their own brightness floors in the golden-shot checks).
   Startup's neon moved from pink to violet so that the only pink in an office is an agent that needs you.

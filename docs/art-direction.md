@@ -107,6 +107,19 @@ starting point, `#e8467c`, was only ΔE 7.2 from the startup theme's hot pink (`
    the meaning without it.
 5. **Colour is never the only signal.** "Needs you" always comes with text ("needs you", the request) and the ✋ icon.
 
+## Icons and the first-run layout (P10-31, P10-32)
+
+- **Icons.** The panels use one inline SVG set (`client/src/ui/icon-set.ts`, drawn by `icons.ts`): stroke-based on a
+  24 px grid, `currentColor`, so they follow the palette and both moods. An icon is decoration (`aria-hidden`); the button
+  or text next to it carries the name. Not icons, on purpose: the activity icons the server sends with each tool call
+  (content from the tool table), the provider shape glyphs (a colour-blind cue next to the badge colour) and the
+  typographic marks `· … × ✓ ›`. `test/ui-icons.test.ts` fails when an icon is missing or unused, or when a pictograph
+  appears in `client/src/ui`.
+- **Sidebar on a first run.** With no saved choice, the sidebar starts collapsed in a window narrower than 1100 px
+  (`SIDEBAR_AUTO_COLLAPSE_BELOW`, `ui/layout-prefs.ts`) and open otherwise. Collapsing or expanding it (the chevron, or
+  `L`) saves the choice under `agent-office:sidebar`, and a saved choice always wins. The automatic choice is not saved,
+  so "Reset local data" brings it back.
+
 ## The Boss (P10-13)
 
 - **Settings → Boss** edits the name (1 to 32 characters), an outfit colour and a hair colour (8 swatches each, in

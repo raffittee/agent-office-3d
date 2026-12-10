@@ -775,7 +775,7 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   pill with the canvas desaturated while the stream is down. The help dialog lists G, H and J.
   - [x] HUD chips, ambient mode, reconnecting state
   - [x] SVG icons instead of emoji (P10-31: `ui/icon-set.ts`, `ui/icons.ts`)
-  - [ ] sidebar collapsed by default (it needs the owner's call on the first-run layout)
+  - [x] sidebar collapsed on a first run in a narrow window (P10-32; the owner pre-approved the team's recommendation)
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
 - [x] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
   the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
@@ -898,6 +898,11 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   icons (`ActivityDescription.icon`, content from the tool table, not chrome), the provider shape glyphs (a colour-blind cue) and the typographic
   marks `· … × ✓ ›`. Tests: `ui/icons.test.ts` (every icon is valid SVG that takes `currentColor`), `test/ui-icons.test.ts` (every icon a call
   site asks for exists, none is unused, no pictograph is left in `client/src/ui`).
+- [x] **P10-32 Sidebar default** (XS) — on a first run (nothing saved) the sidebar starts collapsed when the window is narrower than
+  1100 px and open otherwise; a saved choice always wins.
+  Done: `ui/layout-prefs.ts` (`sidebarCollapsedInitially`, pure, `layout-prefs.test.ts`); `ui/sidebar.ts` reads and saves the user's own
+  toggle under `agent-office:sidebar` (the automatic choice is not saved). Documented in `docs/art-direction.md`, the README and the 0.2.0
+  CHANGELOG.
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

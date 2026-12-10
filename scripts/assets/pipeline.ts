@@ -346,9 +346,10 @@ export interface RegionBakeOptions {
   /** Material name → the regions its texels may snap to (first match wins; default: every region). */
   materials?: [RegExp, string[]][];
   /**
-   * Clothes painted by body part: on materials matching `material`, a vertex whose dominant joint matches one of the
-   * patterns takes that region, whatever its texel says (the pack's bodies wear underwear, so colour alone can't give
-   * a shirt).
+   * Clothes painted by body part: on materials matching `material`, a vertex takes the region its joints' weights favour
+   * (a joint matching a pattern votes for that pattern's region), whatever its texel says (the pack's bodies wear
+   * underwear, so colour alone can't give a shirt). Where two regions meet, the triangles are cut along the contour where
+   * their weights are equal (P10-36), so the edge is a smooth line and not a staircase of triangles.
    */
   clothes?: { material: RegExp; joints: [RegExp, string][] };
   /** Regions marked 1 in `_TINT`: recoloured per character by its seed. */
@@ -395,6 +396,16 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
   const oldMaterials = new Set(root.listMaterials().filter((m) => m !== shared));
   const images = new Map<object, ReturnType<typeof decodePng>>();
   const counts: Record<string, number> = Object.fromEntries(names.map((n) => [n, 0]));
+  const slotNames = Object.keys(opts.slots ?? {});
+  const look = (region: string) => {
+    const p = painted(region);
+    counts[region]!++;
+    return {
+      color: [srgbToLinear(p[0] / 255), srgbToLinear(p[1] / 255), srgbToLinear(p[2] / 255)],
+      tint: opts.tint?.includes(region) ? 1 : 0,
+      slots: Object.fromEntries(Object.entries(opts.slots ?? {}).map(([name, list]) => [name, list.includes(region) ? 1 : 0])),
+    };
+  };
   const done = new Set<Primitive>();
   const el: number[] = [];
   const je: number[] = [];
@@ -423,17 +434,30 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
       const jointNames = skin?.listJoints().map((j) => j.getName()) ?? [];
       const n = prim.getAttribute('POSITION')!.getCount();
       const vertexRegion: string[] = new Array<string>(n);
+      // clothes: how much of each region a vertex belongs to (the summed weights of the joints each region owns; the
+      // weight of joints no rule names, such as the hand, votes for the region its texel says). splitByRegion cuts along
+      // where two regions' memberships are equal, so the edge is a smooth contour, not a staircase of triangles.
+      const member = clothes ? new Float32Array(n * names.length) : null;
       for (let i = 0; i < n; i++) {
-        let region: string | undefined;
+        let ruledRegion: string | undefined;
+        let ruled = 0;
         if (clothes) {
           J!.getElement(i, je);
           W!.getElement(i, we);
           let best = 0;
           for (let k = 1; k < 4; k++) if ((we[k] ?? 0) > (we[best] ?? 0)) best = k;
-          const jn = jointNames[je[best] ?? 0] ?? '';
-          region = clothes.find(([re]) => re.test(jn))?.[1];
+          ruledRegion = clothes.find(([re]) => re.test(jointNames[je[best] ?? 0] ?? ''))?.[1];
+          for (let k = 0; k < 4; k++) {
+            const r = (we[k] ?? 0) > 0 ? clothes.find(([re]) => re.test(jointNames[je[k] ?? 0] ?? ''))?.[1] : undefined;
+            if (r) {
+              member![i * names.length + names.indexOf(r)]! += we[k]!;
+              ruled += we[k]!;
+            }
+          }
         }
-        if (!region) {
+        let region = ruledRegion;
+        // the texel's region: the vertex's own when no joint rule names it, else the vote of the weight the rules leave over
+        if (!region || (member && ruled < 0.999)) {
           let rgb = [255, 255, 255];
           if (img && uv) {
             uv.getElement(i, el);
@@ -444,27 +468,28 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
           }
           const c = rgb.map((v, k) => linearToSrgb(srgbToLinear(v / 255) * (factor[k] ?? 1)) * 255);
           let bestD = Infinity;
+          let texel: string | undefined;
           for (const r of allowed) {
             const p = srgb[r]!;
             const d = (p[0] - c[0]!) ** 2 + (p[1] - c[1]!) ** 2 + (p[2] - c[2]!) ** 2;
             if (d < bestD) {
               bestD = d;
-              region = r;
+              texel = r;
             }
           }
+          if (member) member[i * names.length + names.indexOf(texel!)]! += 1 - ruled;
+          region ??= texel;
+        }
+        if (member) {
+          // the region with the most weight; the dominant joint's own region wins a tie, so only the edges move
+          let top = names.indexOf(region!);
+          for (let r = 0; r < names.length; r++) if (member[i * names.length + r]! > member[i * names.length + top]! + 1e-6) top = r;
+          region = names[top];
         }
         vertexRegion[i] = region!;
       }
       for (const sem of prim.listSemantics()) if (/^(TEXCOORD_|COLOR_|TANGENT)/.test(sem)) prim.setAttribute(sem, null);
-      splitByRegion(doc, prim, vertexRegion, Object.keys(opts.slots ?? {}), (region) => {
-        const p = painted(region);
-        counts[region]!++;
-        return {
-          color: [srgbToLinear(p[0] / 255), srgbToLinear(p[1] / 255), srgbToLinear(p[2] / 255)],
-          tint: opts.tint?.includes(region) ? 1 : 0,
-          slots: Object.fromEntries(Object.entries(opts.slots ?? {}).map(([name, list]) => [name, list.includes(region) ? 1 : 0])),
-        };
-      });
+      splitByRegion(doc, prim, vertexRegion, slotNames, look, member ? { names, member } : undefined);
       prim.setMaterial(shared);
     }
   }
@@ -473,26 +498,185 @@ export function bakeTextureRegions(doc: Document, regions: Record<string, string
   return counts;
 }
 
+/** How much of each region a vertex belongs to (`member[v * names.length + r]`, each row sums to 1), for the smooth cut. */
+interface SoftRegions {
+  names: string[];
+  member: Float32Array;
+}
+
+/** A vertex added on the edge between two source vertices, at `t` of the way from `lo` to `hi`. */
+interface EdgeVertex {
+  lo: number;
+  hi: number;
+  t: number;
+}
+
+/** The part of an edge's length, from either end, that the cut keeps away from the corners (no zero-area slivers). */
+const CUT_MARGIN = 0.05;
+
+/**
+ * Where regions meet inside the mesh, cuts the triangles along the contour where the two regions' memberships are equal
+ * (P10-36). Giving each triangle one region by its corners left the edge a staircase of whole triangles, and on the
+ * pack's long thin neck triangles a sawtooth. Here each edge whose ends belong to two regions gets a vertex where the
+ * memberships cross (linear along the edge), and the triangle is split on the line through those vertices, so the
+ * region edge follows the smooth membership field. Returns the new triangles (corner indices, where an index past the
+ * source vertices is an `edges` entry) and the region of each.
+ */
+function cutAtContours(corners: number[], vertexRegion: string[], soft: SoftRegions): { tris: number[]; regions: string[]; edges: EdgeVertex[] } {
+  const n = vertexRegion.length;
+  const R = soft.names.length;
+  const m = (v: number, region: string) => soft.member[v * R + soft.names.indexOf(region)]!;
+  const edgeKey = new Map<string, number>();
+  const edges: EdgeVertex[] = [];
+  /** The vertex where the edge a-b changes region (made once per edge, whichever triangle asks first). */
+  const crossing = (a: number, b: number): number => {
+    const [lo, hi] = a < b ? [a, b] : [b, a];
+    const k = `${lo}:${hi}`;
+    let id = edgeKey.get(k);
+    if (id === undefined) {
+      const [rl, rh] = [vertexRegion[lo]!, vertexRegion[hi]!];
+      // f > 0 where the lo end's region leads, < 0 where the hi end's does
+      const fl = m(lo, rl) - m(lo, rh);
+      const fh = m(hi, rl) - m(hi, rh);
+      const t = fl - fh > 1e-9 ? fl / (fl - fh) : 0.5;
+      id = n + edges.length;
+      edges.push({ lo, hi, t: Math.min(1 - CUT_MARGIN, Math.max(CUT_MARGIN, t)) });
+      edgeKey.set(k, id);
+    }
+    return id;
+  };
+  const tris: number[] = [];
+  const regions: string[] = [];
+  const push = (a: number, b: number, c: number, r: string) => {
+    tris.push(a, b, c);
+    regions.push(r);
+  };
+  for (let t = 0; t + 2 < corners.length; t += 3) {
+    const [a, b, c] = [corners[t]!, corners[t + 1]!, corners[t + 2]!];
+    const [ra, rb, rc] = [vertexRegion[a]!, vertexRegion[b]!, vertexRegion[c]!];
+    if (ra === rb && rb === rc) push(a, b, c, ra);
+    else if (ra !== rb && rb !== rc && ra !== rc) {
+      // three regions meet: a triangle in each corner, and the middle one takes the region the corners favour most
+      const [ab, bc, ca] = [crossing(a, b), crossing(b, c), crossing(c, a)];
+      const mid = [ra, rb, rc].reduce((best, r) => (m(a, r) + m(b, r) + m(c, r) > m(a, best) + m(b, best) + m(c, best) ? r : best));
+      push(a, ab, ca, ra);
+      push(b, bc, ab, rb);
+      push(c, ca, bc, rc);
+      push(ab, bc, ca, mid);
+    } else {
+      // two regions: the corner on its own (l) and the other two (p, q), in the triangle's winding order
+      const [l, p, q] = ra !== rb && ra !== rc ? [a, b, c] : rb !== ra && rb !== rc ? [b, c, a] : [c, a, b];
+      const [x, y] = [crossing(l, p), crossing(l, q)];
+      push(l, x, y, vertexRegion[l]!);
+      push(x, p, q, vertexRegion[p]!);
+      push(x, q, y, vertexRegion[p]!);
+    }
+  }
+  return { tris, regions, edges };
+}
+
+type Rows = { arr: Float32Array | Uint16Array; size: number };
+
+/**
+ * A primitive's attributes with one more vertex per `edges` entry appended, interpolated between its two ends: normals
+ * renormalized, joints and weights merged (the four heaviest, normalized). Float arrays by semantic.
+ */
+function appendEdgeVertices(prim: Primitive, edges: EdgeVertex[]): Map<string, Rows> {
+  const n = prim.getAttribute('POSITION')!.getCount();
+  const total = n + edges.length;
+  const out = new Map<string, Rows>();
+  const el: number[] = [];
+  const el2: number[] = [];
+  for (const sem of prim.listSemantics()) {
+    if (sem === 'JOINTS_0' || sem === 'WEIGHTS_0') continue;
+    const acc = prim.getAttribute(sem)!;
+    const size = acc.getElementSize();
+    const arr = new Float32Array(total * size);
+    for (let i = 0; i < n; i++) arr.set(acc.getElement(i, el), i * size);
+    edges.forEach((e, k) => {
+      acc.getElement(e.lo, el);
+      acc.getElement(e.hi, el2);
+      const o = (n + k) * size;
+      for (let c = 0; c < size; c++) arr[o + c] = el[c]! + (el2[c]! - el[c]!) * e.t;
+      if (sem === 'NORMAL') {
+        const l = Math.hypot(arr[o]!, arr[o + 1]!, arr[o + 2]!) || 1;
+        for (let c = 0; c < 3; c++) arr[o + c]! /= l;
+      }
+    });
+    out.set(sem, { arr, size });
+  }
+  const J = prim.getAttribute('JOINTS_0');
+  const W = prim.getAttribute('WEIGHTS_0');
+  if (J && W) {
+    const joints = new Uint16Array(total * 4);
+    const weights = new Float32Array(total * 4);
+    const je: number[] = [];
+    const we: number[] = [];
+    for (let i = 0; i < n; i++) {
+      joints.set(J.getElement(i, je), i * 4);
+      weights.set(W.getElement(i, we), i * 4);
+    }
+    edges.forEach((e, k) => {
+      const acc = new Map<number, number>();
+      for (const [v, share] of [[e.lo, 1 - e.t], [e.hi, e.t]] as const) {
+        J.getElement(v, je);
+        W.getElement(v, we);
+        for (let c = 0; c < 4; c++) if ((we[c] ?? 0) > 0) acc.set(je[c]!, (acc.get(je[c]!) ?? 0) + we[c]! * share);
+      }
+      const top = [...acc.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0]).slice(0, 4);
+      const sum = top.reduce((q, [, w]) => q + w, 0) || 1;
+      top.forEach(([j, w], c) => {
+        joints[(n + k) * 4 + c] = j;
+        weights[(n + k) * 4 + c] = w / sum;
+      });
+    });
+    out.set('JOINTS_0', { arr: joints, size: 4 });
+    out.set('WEIGHTS_0', { arr: weights, size: 4 });
+  }
+  return out;
+}
+
 /**
  * Gives every triangle one region (the one most of its corners have; the first corner's on a three-way tie) and
  * splits the vertices where regions meet, so a colour or the `_TINT` mask never blends across a triangle: a shirt
  * edge stays a hard line instead of a smear between the tinted and untinted colours. Writes COLOR_0, `_TINT` and the
- * extra `slotNames` attributes.
+ * extra `slotNames` attributes. With `soft` memberships (clothes), the triangles where regions meet are cut along the
+ * contour first (cutAtContours), so the line is smooth instead of following the mesh's edges.
  */
-function splitByRegion(doc: Document, prim: Primitive, vertexRegion: string[], slotNames: string[], look: (region: string) => { color: number[]; tint: number; slots: Record<string, number> }): void {
+function splitByRegion(
+  doc: Document,
+  prim: Primitive,
+  vertexRegion: string[],
+  slotNames: string[],
+  look: (region: string) => { color: number[]; tint: number; slots: Record<string, number> },
+  soft?: SoftRegions,
+): void {
   const n = vertexRegion.length;
   const idx = prim.getIndices();
   const corners = idx ? Array.from({ length: idx.getCount() }, (_, i) => idx.getScalar(i)) : Array.from({ length: n }, (_, i) => i);
+  let tris = corners;
+  let triRegion: string[] | null = null;
+  let extended: Map<string, Rows> | null = null;
+  if (soft) {
+    const cut = cutAtContours(corners, vertexRegion, soft);
+    tris = cut.tris;
+    triRegion = cut.regions;
+    if (cut.edges.length) extended = appendEdgeVertices(prim, cut.edges);
+  }
   const key = new Map<string, number>();
   const source: number[] = [];
   const regionOf: string[] = [];
-  const out = new Uint32Array(corners.length);
-  for (let t = 0; t + 2 < corners.length; t += 3) {
-    const [a, b, c] = [corners[t]!, corners[t + 1]!, corners[t + 2]!];
-    const [ra, rb, rc] = [vertexRegion[a]!, vertexRegion[b]!, vertexRegion[c]!];
-    const r = ra === rb || ra === rc ? ra : rb === rc ? rb : ra;
+  const out = new Uint32Array(tris.length);
+  for (let t = 0; t + 2 < tris.length; t += 3) {
+    const [a, b, c] = [tris[t]!, tris[t + 1]!, tris[t + 2]!];
+    let r: string;
+    if (triRegion) r = triRegion[t / 3]!;
+    else {
+      const [ra, rb, rc] = [vertexRegion[a]!, vertexRegion[b]!, vertexRegion[c]!];
+      r = ra === rb || ra === rc ? ra : rb === rc ? rb : ra;
+    }
     for (let k = 0; k < 3; k++) {
-      const v = corners[t + k]!;
+      const v = tris[t + k]!;
       const id = `${v}:${r}`;
       let ni = key.get(id);
       if (ni === undefined) {
@@ -508,11 +692,12 @@ function splitByRegion(doc: Document, prim: Primitive, vertexRegion: string[], s
   for (const sem of prim.listSemantics()) {
     const acc = prim.getAttribute(sem)!;
     const size = acc.getElementSize();
-    const src = acc.getArray()!;
+    const ext = extended?.get(sem);
+    const src = ext?.arr ?? acc.getArray()!;
     const Ctor = src.constructor as new (len: number) => typeof src;
     const arr = new Ctor(source.length * size);
     source.forEach((v, i) => arr.set(src.subarray(v * size, v * size + size), i * size));
-    prim.setAttribute(sem, doc.createAccessor().setType(acc.getType()).setArray(arr).setNormalized(acc.getNormalized()).setBuffer(buffer));
+    prim.setAttribute(sem, doc.createAccessor().setType(acc.getType()).setArray(arr).setNormalized(ext ? false : acc.getNormalized()).setBuffer(buffer));
   }
   const colors = new Float32Array(source.length * 3);
   const tint = new Float32Array(source.length);

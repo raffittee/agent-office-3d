@@ -31,7 +31,7 @@
     "reception_desk": { "colors": { "body": "#9d724a", "top": "#ece3cd" } }
   },
   "decor": [
-    { "kind": "fluorescent", "on": "everywhere", "density": 0.8 },
+    { "kind": "fluorescent", "on": "rooms", "density": 0.6 },
     { "kind": "certificates", "on": "everywhere", "density": 0.6 },
     { "kind": "wainscot", "on": "everywhere", "color": "#d2b99f" }
   ],

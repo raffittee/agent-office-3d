@@ -4,8 +4,8 @@ import type { AgentStatus, NoticeLevel } from '../../../shared/protocol';
 import { displayRoomName, displayRoomText } from '../core/display-names';
 import type { ConnectionState, OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
-import { button, el } from './dom';
-import { ago, countByStatus, STATUS_COLORS, statusLabel } from './model';
+import { button, el, iconButton, lineNodes } from './dom';
+import { ago, agentLine, countByStatus, STATUS_COLORS, statusLabel } from './model';
 import { createUsage } from './usage';
 
 export function createTopbar(store: OfficeStore, world: WorldApi, actions: { settings(): void; help(): void; history(): void }, extra: HTMLElement[] = []): HTMLElement {
@@ -16,7 +16,7 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
   const conn = el('div', 'ui-conn');
   const shown: AgentStatus[] = ['waiting', 'working', 'shell', 'idle'];
   // session history (P7-05): only with the interactive features on
-  const history = button('🕘', t('Session history'), actions.history);
+  const history = iconButton('history', t('Session history'), actions.history);
   history.hidden = true;
   store.on('snapshot', (snap) => (history.hidden = !snap.meta.interactive));
   root.append(
@@ -25,13 +25,13 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
     createUsage(store),
     el('div', 'ui-spacer'),
     conn,
-    button('⤢', t('Frame the office (F)'), () => world.overview()),
-    button('⟲', t('Turn left (Q)'), () => world.rotate(1)),
-    button('⟳', t('Turn right (E)'), () => world.rotate(-1)),
+    iconButton('frame', t('Frame the office (F)'), () => world.overview()),
+    iconButton('rotate-left', t('Turn left (Q)'), () => world.rotate(1)),
+    iconButton('rotate-right', t('Turn right (E)'), () => world.rotate(-1)),
     history,
     ...extra,
-    button('⚙', t('Settings (,)'), actions.settings),
-    button('?', t('Help (?)'), actions.help),
+    iconButton('settings', t('Settings (,)'), actions.settings),
+    iconButton('help', t('Help (?)'), actions.help),
   );
   const renderCounts = () => {
     const c = countByStatus(store.snapshot?.agents ?? []);
@@ -175,8 +175,7 @@ export function createHoverTip(store: OfficeStore, world: WorldApi): HTMLElement
       tip.hidden = true;
       return;
     }
-    const line = a.status === 'waiting' ? `✋ ${a.waitingFor ?? t('needs you')}` : a.activity ? `${a.activity.icon} ${a.activity.text}` : statusLabel(a.status);
-    tip.replaceChildren(el('b', '', `${a.name} · ${statusLabel(a.status)}`), line);
+    tip.replaceChildren(el('b', '', `${a.name} · ${statusLabel(a.status)}`), ...lineNodes(agentLine(a)));
     const r = (document.getElementById('world') as HTMLElement).getBoundingClientRect();
     tip.style.left = `${hit.x + r.left}px`;
     tip.style.top = `${hit.y + r.top}px`;

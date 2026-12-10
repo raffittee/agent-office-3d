@@ -6,8 +6,9 @@ import { providerShape, shapeGlyph } from '../a11y';
 import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { displayRoomName, displayRoomPath } from '../core/display-names';
-import { button, el } from './dom';
-import { providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
+import { el, iconButton, lineNodes } from './dom';
+import { icon } from './icons';
+import { agentLine, agentLineText, providerMeta, sidebarTree, STATUS_COLORS, statusLabel } from './model';
 
 export interface Sidebar {
   el: HTMLElement;
@@ -30,13 +31,13 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
   const collapse = () => {
     collapsed = !collapsed;
     root.classList.toggle('collapsed', collapsed);
-    toggle.textContent = collapsed ? '▸' : '▾';
+    toggle.replaceChildren(icon(collapsed ? 'chevron-right' : 'chevron-down', { size: 18 }));
     const label = collapsed ? t('Expand the list (L)') : t('Collapse the list (L)');
     toggle.title = label;
     toggle.setAttribute('aria-label', label);
     toggle.setAttribute('aria-expanded', String(!collapsed));
   };
-  const toggle = button('▾', t('Collapse the list (L)'), collapse);
+  const toggle = iconButton('chevron-down', t('Collapse the list (L)'), collapse);
   toggle.setAttribute('aria-expanded', 'true');
   head.append(search, toggle);
   const chips = el('div', 'ui-chips');
@@ -183,7 +184,8 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
         const row = rowFor(a.id);
         usedRows.add(a.id);
         const meta = providerMeta(snap, a.provider);
-        const line = a.status === 'waiting' ? `✋ ${a.waitingFor ?? t('needs you')}` : a.activity ? `${a.activity.icon} ${a.activity.text}` : statusLabel(a.status);
+        const al = agentLine(a);
+        const line = agentLineText(al);
         const selected = sel?.type === 'agent' && sel.id === a.id;
         const key = `${a.name}|${a.status}|${line}|${meta.label}|${meta.color}|${depth}|${selected}`;
         if (key !== row.key) {
@@ -193,11 +195,11 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
           row.dot.style.background = STATUS_COLORS[a.status];
           row.dot.title = statusLabel(a.status);
           row.name.textContent = a.name;
-          row.line.textContent = line;
+          row.line.replaceChildren(...lineNodes(al));
           row.badge.textContent = `${shapeGlyph(a.provider)} ${meta.label}`;
           row.badge.style.background = meta.color;
           // one sentence for screen readers instead of the row's pieces
-          row.el.setAttribute('aria-label', t('{0}, {1}, {2}: {3}', [a.name, meta.label, statusLabel(a.status), line]));
+          row.el.setAttribute('aria-label', t('{0}, {1}, {2}: {3}', [a.name, meta.label, statusLabel(a.status), al.text]));
           row.el.setAttribute('aria-pressed', String(selected));
         }
         kids.push(row.el);

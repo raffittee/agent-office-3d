@@ -106,6 +106,39 @@
   color: var(--accent-text);
 }
 
+/* Icons (P10-31, ui/icons.ts): stroke-based SVGs that take the text colour */
+.ui-icon {
+  flex: none;
+  vertical-align: -0.2em;
+}
+.ui-icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-btn:has(> .ui-icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.ui-drawer li > .ui-icon,
+.ui-drawer .now > .ui-icon {
+  margin-top: 0.15em;
+}
+.ui-drawer .meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-drawer li .dot {
+  flex: none;
+  align-self: center;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
 .ui-sidebar {
   position: absolute;
   top: 68px;
@@ -950,7 +983,6 @@
   margin-right: auto;
 }
 .ui-anchor-close {
-  font-size: 18px;
   line-height: 1;
 }
 /* a triangle pointing right, its base on the card's edge; turned toward the agent's head */
@@ -1078,6 +1110,15 @@
   cursor: pointer;
   color: var(--text-muted);
   font-size: 12px;
+}
+.ui-conv-bullet {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 0.1em;
 }
 .ui-conv-tool {
   padding: 6px 10px;

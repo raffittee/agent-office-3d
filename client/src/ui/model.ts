@@ -34,6 +34,26 @@ export function statusLabel(s: AgentStatus): string {
   }
 }
 
+/** The one-line summary of what an agent is doing (sidebar row, hover tip, details "Now"). */
+export interface AgentLine {
+  text: string;
+  /** The server's activity icon (content from the tool table, not UI chrome); absent for "needs you" and plain statuses. */
+  glyph?: string;
+  /** Somebody is waiting on the owner: the line wears the hand icon and the reserved hue. */
+  waiting: boolean;
+}
+
+export function agentLine(a: Pick<AgentInfo, 'status' | 'waitingFor' | 'activity'>): AgentLine {
+  if (a.status === 'waiting') return { text: a.waitingFor ?? t('needs you'), waiting: true };
+  if (a.activity) return { text: a.activity.text, glyph: a.activity.icon, waiting: false };
+  return { text: statusLabel(a.status), waiting: false };
+}
+
+/** The line as plain text (for aria-labels and change detection). */
+export function agentLineText(l: AgentLine): string {
+  return l.glyph ? `${l.glyph} ${l.text}` : l.text;
+}
+
 /** Agents per status (offline ones aren't counted). */
 export function countByStatus(agents: readonly AgentInfo[]): Record<AgentStatus, number> {
   const out: Record<AgentStatus, number> = { working: 0, waiting: 0, idle: 0, shell: 0, done: 0, offline: 0 };

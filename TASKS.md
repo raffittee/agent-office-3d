@@ -774,7 +774,7 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   panel), ambient mode (hides the top bar, sidebar and activity panel; `H` or Esc restores), and the "Reconnecting…"
   pill with the canvas desaturated while the stream is down. The help dialog lists G, H and J.
   - [x] HUD chips, ambient mode, reconnecting state
-  - [ ] SVG sprite instead of emoji (the topbar, drawer and chips still use emoji; needs the icon set drawn)
+  - [x] SVG icons instead of emoji (P10-31: `ui/icon-set.ts`, `ui/icons.ts`)
   - [ ] sidebar collapsed by default (it needs the owner's call on the first-run layout)
 - [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
 - [x] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
@@ -891,6 +891,13 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   Review fix: the buzzed cuts (`Hair_Buzzed*`, thin caps) are no longer decimated (`keepWhole`), so no skin shows through
   the crown; the body takes a slightly bigger cut to stay at 6,000 triangles. Shot: `p10-30-buzzed-fixed.png`. The jagged
   neckline stays a known issue (`docs/spikes/humans.md`).
+- [x] **P10-31 SVG icon set** (S) — the top bar, drawer, desktop shell, request card and conversation view no longer use emoji.
+  Done: `client/src/ui/icon-set.ts` (24 stroke icons on a 24 px grid, `currentColor`, `iconMarkup`; pure) and `ui/icons.ts` (`icon()` builds the
+  element, `aria-hidden` unless it has a `label`); `dom.ts` gained `iconButton`, `iconText`, `iconLabelButton` and `lineNodes`; `model.ts` gained
+  `agentLine` (the hand icon replaces the "needs you" emoji in the sidebar, the hover tip and the drawer). Kept on purpose: the server's activity
+  icons (`ActivityDescription.icon`, content from the tool table, not chrome), the provider shape glyphs (a colour-blind cue) and the typographic
+  marks `· … × ✓ ›`. Tests: `ui/icons.test.ts` (every icon is valid SVG that takes `currentColor`), `test/ui-icons.test.ts` (every icon a call
+  site asks for exists, none is unused, no pictograph is left in `client/src/ui`).
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

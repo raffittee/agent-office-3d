@@ -1,10 +1,14 @@
 /* Panels over the 3D office (P2-10). Colors come from the tokens in styles.css. */
+:root {
+  /* the top bar's height: 44 px with a mouse, 56 px on a touch screen (its buttons are then 44 px) */
+  --topbar-h: 44px;
+}
 .ui-topbar {
   position: absolute;
   top: 12px;
   left: 12px;
   right: 12px;
-  height: 44px;
+  height: var(--topbar-h);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -23,7 +27,8 @@
   display: flex;
   gap: 6px;
   flex-wrap: nowrap;
-  overflow: hidden;
+  /* the counters keep their size; the usage strip next to them is what gives way (P10-33) */
+  flex: none;
 }
 .ui-count {
   display: inline-flex;
@@ -57,6 +62,7 @@
   font-size: 12px;
   color: var(--text-muted);
   white-space: nowrap;
+  flex: none;
 }
 .ui-conn b {
   display: inline-block;
@@ -141,7 +147,7 @@
 
 .ui-sidebar {
   position: absolute;
-  top: 68px;
+  top: calc(var(--topbar-h) + 24px);
   left: 12px;
   bottom: 12px;
   width: 280px;
@@ -156,7 +162,8 @@
 .ui-sidebar.collapsed {
   bottom: auto;
 }
-.ui-sidebar.collapsed .ui-side-body {
+.ui-sidebar.collapsed .ui-side-body,
+.ui-sidebar.collapsed .ui-chips {
   display: none;
 }
 /* read by screen readers, not shown (the input router's announcements) */
@@ -300,7 +307,7 @@
 
 .ui-drawer {
   position: absolute;
-  top: 68px;
+  top: calc(var(--topbar-h) + 24px);
   right: 12px;
   bottom: 12px;
   width: 340px;
@@ -411,7 +418,8 @@
   left: 304px;
   bottom: 12px;
   width: 360px;
-  max-height: 34vh;
+  /* a strip, not a wall: the office stays the main thing (P10-33) */
+  max-height: min(30vh, 260px);
   display: flex;
   flex-direction: column;
   border-radius: 12px;
@@ -458,7 +466,7 @@
 
 .ui-toasts {
   position: absolute;
-  top: 66px;
+  top: calc(var(--topbar-h) + 22px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -652,9 +660,6 @@
     top: auto;
     height: 55vh;
   }
-  .ui-counters .ui-count:not(.alert) span {
-    display: none;
-  }
   /* the Requests panel stacks above the HUD (and the activity panel), full width, never off the screen */
   .ui-requests,
   .ui-drawer:not([hidden]) ~ .ui-requests {
@@ -749,10 +754,15 @@
   display: flex;
   gap: 6px;
   align-items: center;
-  flex-wrap: wrap;
+  /* P10-33: one line. It gives way (clips) before the counters or the buttons do; the chips shrink first, see below, and
+     every chip's tooltip has the full numbers. */
+  flex-wrap: nowrap;
+  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
 }
 .ui-acct {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -798,6 +808,18 @@
 }
 .ui-bar.high i {
   background: #d9534f;
+}
+/* Narrower windows show the 5-hour window only (the week is in the tooltip), then the percentage alone */
+@media (max-width: 1500px) {
+  .ui-acct .ui-bar ~ .ui-bar,
+  .ui-acct small ~ small {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .ui-acct .ui-bar {
+    display: none;
+  }
 }
 @media (max-width: 760px) {
   .ui-usage {
@@ -1475,5 +1497,104 @@ html.shell-widget .ui-hud {
     height: auto;
     min-height: 44px;
     min-width: 44px;
+  }
+}
+
+/* Layout polish (P10-33): proportions at about 700 and 1280 px, and 44 px targets on touch screens */
+
+/* a collapsed list leaves the bottom-left free: the activity panel and the HUD use it instead of keeping a gap */
+#ui:not(.ui-ambient):has(.ui-sidebar.collapsed) .ui-feed,
+#ui:not(.ui-ambient):has(.ui-sidebar.collapsed) .ui-hud {
+  left: 12px;
+}
+
+/* the status counters keep their dot and number; the words stay for screen readers and in the tooltip ("needs you" keeps
+   its word) */
+@media (max-width: 1100px) {
+  .ui-counters .ui-count:not(.alert) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .ui-count {
+    position: relative;
+  }
+}
+
+/* medium windows: a slimmer list and details, so the office keeps a usable middle */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .ui-sidebar {
+    width: 240px;
+  }
+  .ui-drawer {
+    width: 300px;
+  }
+  .ui-feed {
+    left: 264px;
+    width: min(360px, calc(100vw - 264px - 324px));
+  }
+  .ui-hud {
+    left: 264px;
+  }
+}
+
+/* phones and narrow windows: the details sheet and the list never stack on top of each other */
+@media (max-width: 760px) {
+  #ui:has(.ui-drawer:not([hidden])) .ui-sidebar {
+    display: none;
+  }
+  .ui-sidebar.collapsed {
+    max-height: none;
+  }
+  .ui-modal {
+    padding: 14px 14px;
+  }
+}
+
+/* the connection text gives way to its dot in a narrow window; the dot's state is still read out (visually hidden) */
+@media (max-width: 900px) {
+  .ui-conn.open .ui-conn-label,
+  .ui-conn.mock .ui-conn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* touch screens: every control is at least 44 px (WCAG 2.5.5); the top bar grows to fit its buttons */
+@media (pointer: coarse) {
+  :root {
+    --topbar-h: 56px;
+  }
+  .ui-topbar .ui-btn,
+  .ui-side-head .ui-btn,
+  .ui-drawer .close,
+  .ui-conv-btn,
+  .ui-conn .ui-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .ui-input {
+    height: 44px;
+  }
+  .ui-chip {
+    min-height: 44px;
+  }
+  .ui-agent,
+  .ui-room-head {
+    min-height: 44px;
+  }
+  .ui-feed-head {
+    min-height: 44px;
+  }
+  .ui-feed-item {
+    min-height: 44px;
+    align-items: center;
   }
 }

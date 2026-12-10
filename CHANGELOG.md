@@ -38,6 +38,9 @@ A new look, people instead of robots, and you in the office: the Boss.
   stays.)
 - **The list fits the window.** On a first run the sidebar starts collapsed in a window narrower than 1100 px and open
   otherwise. Collapse or expand it yourself (the chevron, or `L`) and that choice is kept.
+- **Fits narrow windows.** The plan-usage strip stays on one line (the 5-hour window only on narrower windows; the
+  tooltip has the rest), the details sheet no longer lands on top of the list on a phone-sized window, and on a touch
+  screen the buttons and rows are at least 44 px.
 - **Keyboard.** New: `J` (next agent that needs you), `L` (collapse the list), `G` (walk mode), `H` (ambient mode).
   Esc closes one layer per press: dialog, request card, walk mode, ambient mode, then the selection. Keys typed into a
   field or a dialog no longer reach the office.

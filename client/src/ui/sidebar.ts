@@ -23,7 +23,7 @@ export interface Sidebar {
   width(): number;
 }
 
-export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
+export function createSidebar(store: OfficeStore, world: WorldApi, onLayout: () => void = () => {}): Sidebar {
   const root = el('aside', 'ui-sidebar');
   root.setAttribute('aria-label', t('Rooms and agents'));
   const head = el('div', 'ui-side-head');
@@ -46,6 +46,7 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
     collapsed = !collapsed;
     showCollapsed();
     prefs.set(SIDEBAR_PREF, { collapsed });
+    onLayout();
   };
   const toggle = iconButton('chevron-down', t('Collapse the list (L)'), collapse);
   showCollapsed();
@@ -253,6 +254,7 @@ export function createSidebar(store: OfficeStore, world: WorldApi): Sidebar {
     el: root,
     focusSearch: () => search.focus(),
     toggle: collapse,
-    width: () => (root.offsetParent ? root.getBoundingClientRect().right + 8 : 0),
+    // a collapsed list is only its search row: the office may use the room under it
+    width: () => (root.offsetParent && !collapsed ? root.getBoundingClientRect().right + 8 : 0),
   };
 }

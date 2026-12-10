@@ -904,6 +904,17 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   toggle under `agent-office:sidebar` (the automatic choice is not saved). Documented in `docs/art-direction.md`, the README and the 0.2.0
   CHANGELOG.
 
+- [x] **P10-33 Layout at about 700 and 1280 px** (S) — the usage pill no longer wraps at 1280 px, and the panels keep their proportions in a
+  narrow window.
+  Done in `ui/ui.css` (plus `ui/panels.ts`, `sidebar.ts`, `index.ts`): the usage strip is one line that gives way before the counters (the
+  5-hour window only below 1500 px, the percentage alone below 1100 px; the tooltip keeps everything); the counters' words and the
+  connection text become visually hidden (not removed) in narrow windows; the top bar height is `--topbar-h` (56 px and 44 px buttons on touch
+  screens) and the panels below it follow it, and so does the camera's top inset; a collapsed list is only its search row, gives its width
+  back to the camera and lets the activity panel and the HUD sit at the left edge; at 761 to 1100 px the list and the details are slimmer;
+  at 760 px and below the list hides while the details sheet is open (they used to overlap); the activity panel is at most 260 px tall.
+  `scripts/shot.mjs` gained `--viewport WxH` and `--dialogs`. Tests: `test/ui-layout.test.ts`. Shots: `docs/progress/shots/p10-33-before-*.png`
+  and `p10-33-after-*.png` (700x800, 1280x720, and 1000x700 after).
+
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at
 `medium` at most 300 draw calls for 30 agents and 15 rooms in CI and

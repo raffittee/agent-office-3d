@@ -5,6 +5,7 @@
 //   npm run build && npm run shot [-- --out artifacts --sessions 8 --seed 7 --hour 22:30] [--themes] [--thumbs] [--golden]
 //     [--query robots=1]  (extra URL parameters for the office page, e.g. the robot instead of the human characters)
 //
+// --viewport 1280x720 sets the size of the main page; --dialogs also shoots the Settings and Help dialogs (P10-33).
 // --golden (P10-19, per theme since P10-10) shoots every theme pack at 08:00, 13:30, 18:30 and 22:30 with the panels
 // hidden (golden-<theme>-<hhmm>.png) and checks the mean brightness of the building against that theme's floors
 // (GOLDEN_BY_THEME): day is bright, and night, dusk and morning stay readable. `--theme <id>` shoots one pack only, and
@@ -39,6 +40,10 @@ const allThemes = args.includes('--themes') || args.includes('--thumbs');
 const thumbs = args.includes('--thumbs');
 const golden = args.includes('--golden');
 const query = arg('query', '');
+// --viewport 700x800 sets the size of the main page (office.png, selected.png); the golden and theme shots keep 1600x900
+const vp = /^(\d+)x(\d+)$/.exec(arg('viewport', '1600x900'));
+if (!vp) throw new Error('--viewport must look like 1280x720');
+const viewport = { width: Number(vp[1]), height: Number(vp[2]) };
 const extra = query ? `&${new URLSearchParams(query).toString()}` : '';
 /** Hours of the golden shots, and the lowest mean brightness (0..255, of the building's own pixels) each must have. */
 const HOURS = ['08:00', '13:30', '18:30', '22:30'];
@@ -123,7 +128,7 @@ async function main() {
       }
       await new Promise((r) => setTimeout(r, 200));
     }
-    const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+    const page = await browser.newPage({ viewport });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
     await page.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}${hour ? `&hour=${encodeURIComponent(hour)}` : ''}${thumbs ? '&season=none' : ''}${extra}`);
@@ -132,10 +137,25 @@ async function main() {
     const overview = await page.evaluate(() => window.agentOffice.world.stats());
     await page.screenshot({ path: join(out, 'office.png') });
     // a selected agent, with its drawer
-    await page.click('.ui-agent');
+    if (await page.isVisible('.ui-agent')) await page.click('.ui-agent');
+    else {
+      // the list starts collapsed in a narrow window (P10-32): select through the world, as a click in the office would
+      const id = await page.evaluate(() => window.agentOffice.store.snapshot.agents.find((a) => a.status !== 'offline' && !a.parentId)?.id);
+      await page.evaluate((agentId) => window.agentOffice.world.select({ type: 'agent', id: agentId }, { focus: true }), id);
+    }
     await page.waitForTimeout(2500);
     await page.screenshot({ path: join(out, 'selected.png') });
     const drawer = await page.isVisible('.ui-drawer');
+    // --dialogs: the Settings and Help dialogs too (settings.png, help.png), to look at them in a narrow window
+    if (args.includes('--dialogs')) {
+      for (const [key, name] of [[',', 'settings'], ['?', 'help']]) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: join(out, `${name}.png`) });
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(300);
+      }
+    }
     const themes = {};
     if (allThemes) {
       await page.keyboard.press('Escape');

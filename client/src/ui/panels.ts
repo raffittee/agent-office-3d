@@ -58,7 +58,7 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
   const renderConn = (s: ConnectionState) => {
     if (s === 'open') everOpen = true;
     conn.className = `ui-conn ${s}`;
-    conn.replaceChildren(el('b'), s === 'connecting' && everOpen ? t('reconnecting…') : LABELS[s]);
+    conn.replaceChildren(el('b'), el('span', 'ui-conn-label', s === 'connecting' && everOpen ? t('reconnecting…') : LABELS[s]));
     if (s === 'closed') {
       conn.append(' ', button(t('Retry now'), t('Reconnect now'), () => store.reconnectNow()));
     }

@@ -71,7 +71,11 @@ export class ProfileStore {
       writeFileSync(tmp, `${JSON.stringify(checked.value, null, 2)}\n`);
       renameSync(tmp, this.file);
     } catch (err) {
-      rmSync(tmp, { force: true });
+      try {
+        rmSync(tmp, { force: true });
+      } catch {
+        /* force only ignores ENOENT: with a file where the folder should be (ENOTDIR on Linux) the cleanup throws too */
+      }
       throw new DataFolderError(err);
     }
     this.fallbackOwner = null;

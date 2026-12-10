@@ -754,8 +754,8 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
 - [x] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
   Done: the library clips (since P10-01) and the retuned arm layers (P10-07).
   - [x] retuned layers (seated typing, raised hand, per-model arm tuning)
-  - [ ] blinking (the faces are baked colour regions; needs eyelids or a morph, not done)
-  - [ ] stride matching (walk speed against the clip's stride, not done)
+  - [x] blinking (P10-28: a baked `_BLINK` mask darkens the eye region to the skin tone, `render3d/blink.ts`)
+  - [x] stride matching (P10-29: the clip's playback rate follows the real speed, `render3d/stride.ts`, clamp 0.6–2.0)
 - [x] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`. Done on `feat/p10-10-theme-refresh` (the
   four packs other than modern; owner review round 1 of 2 pending). Golden floors per theme (`GOLDEN_BY_THEME`,
   `scripts/shot.mjs`, shots forced to `season=none`); baseline in `docs/progress/theme-baseline.md`; shots

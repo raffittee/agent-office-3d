@@ -2,7 +2,7 @@
 
 Release notes for people who use Agent Office. The day-by-day development log is in [CHANGES.md](CHANGES.md).
 
-## 0.2.0 — 2026-12-09
+## 0.2.0 — 2026-12-11
 
 A new look, people instead of robots, and you in the office: the Boss.
 

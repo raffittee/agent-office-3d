@@ -705,7 +705,7 @@ the merge to `main`, which wait for the owner's review of the look. **Needs the 
 in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other items in
 [the progress log](docs/progress/v2-progress.md).
 
-**Moved after v0.2:** P10-04 (post-fx on `high`) and P10-10 (theme refresh). Both stay unticked below.
+**Moved after v0.2:** P10-04 (post-fx on `high`; built on branch `feat/p10-04-postfx`, ticked below, waiting for the owner's look and frame rates on a real GPU) and P10-10 (theme refresh).
 
 - [x] **P10-01 Spike: the human pack** (M) — Universal Base Characters + Universal Animation Library: bones, clips,
   triangles, 30 in the renderer; `docs/spikes/humans.md`, ADR 0008 (supersedes ADR 0005). Needs the download.
@@ -724,7 +724,7 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   Partly done: Neutral tone mapping with exposure from the day/night levels, sun shadows by tier (off on low, 2048 px
   every 2nd frame on medium, 4096 px every frame on high; `scene.ts`), the sky gradient and the sky environment map
   (`sky.ts`). Still open: the Standard-lite materials (the building is still Lambert) and ADR 0009.
-- [ ] **P10-04 Post-fx on high** (M) — SSAO, bloom, SMAA; theme `postfx` honored on the `high` tier.
+- [x] **P10-04 Post-fx on high** (M) — done: GTAO (from the scene's own depth), bloom and SMAA on `high`, honoring the theme's `postfx`; pure plan in `core/postfx.ts`, chain in `render3d/postfx.ts`, loaded on demand; ADR 0009 update.
 - [x] **P10-05 Kit v2** (L) — done (procedural): furniture drawn with chamfered, round and domed shapes
   (`render3d/kit-shapes.ts`, `kit.ts`), props on desks, shelves and kitchens (monitors with stands, keyboards, mugs,
   books, jugs, carafes), and baked floor shadows, all within the same three merged buckets (30-session overview +35%

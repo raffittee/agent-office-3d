@@ -16,7 +16,7 @@ the office was close to unreadable. The windows were flat pale panels.
 1. **Quality tiers** (`?quality=` or Settings → Graphics quality; the desktop widget is always `low`):
    `low` has no shadows and no environment map (the old look plus tone mapping); `medium` (default) adds a 2048 px
    sun shadow refreshed every second frame and the sky reflections; `high` uses a 4096 px shadow refreshed every frame.
-   SSAO, bloom and SMAA stay planned for `high` (P10-04) and are not built yet.
+   SSAO, bloom and SMAA were planned for `high` (P10-04); see the update at the end (built).
 2. **Tone mapping:** Khronos PBR Neutral, with an exposure per hour. It keeps the theme's colors as authored and rolls
    bright areas off softly. Light tints (dawn, dusk, moon) change the hue of a light, not its brightness
    (`keepLuminance`).
@@ -56,3 +56,38 @@ draws them a second time, so on an integrated GPU the triangle count is the figu
 Post-fx on `high` (SSAO, bloom, SMAA, P10-04) is moved after v0.2. The building and furniture are still Lambert: P10-05
 shipped the procedural kit v2 (chamfers, props, baked floor shadows) instead of Standard-lite materials. The v2 colours (the clay-day and lamplight palettes, [docs/art-direction.md](../art-direction.md))
 go through the same day/night levels as before.
+
+## Update (P10-04, 2026-12-10): post-fx on `high`
+
+`high` now draws through three's bundled `EffectComposer` (`three/examples/jsm/postprocessing`, no new dependency):
+`RenderPass → GTAO → UnrealBloom → OutputPass → SMAA`. A theme's `postfx` (`bloom` strength, `ao`) is honored there;
+a pack that says nothing gets `bloom` 0.2 and `ao` on ([docs/themes.md](../themes.md)). The decisions are pure
+(`client/src/core/postfx.ts`, tested); `render3d/postfx.ts` is the wiring and `render3d/postfx-host.ts` the always-loaded
+switch. Choices worth keeping:
+
+1. **Loaded on demand.** `postfx.ts` is a dynamic import, fetched only on `high` (a separate 111 kB / 51 kB gzip chunk).
+   `low` and `medium` call `renderer.render` as before and never instantiate the composer; the main chunk grew by 3.8 kB.
+2. **Ambient occlusion from the scene's own depth.** The default GTAO pass draws the whole scene a second time for a
+   normal buffer, which would double the draw calls on the costliest tier. Here the scene pass writes a depth texture
+   and `SharedDepthGTAO` (a subclass that points GTAO at it each frame) derives the normals from it: no second
+   scene pass, draw calls grow only by the full-screen passes (about 15). Glass and effects don't write depth, so
+   they don't occlude. Known limit: three's GTAO shader assumes a perspective view direction; with our orthographic
+   camera that is slightly off towards the screen's edges, which an AO term tolerates.
+3. **Tone mapping and sRGB once, in `OutputPass`**, with the renderer's own Neutral mapping and the hour's exposure (it reads
+   them every frame). Everything before it draws into half-float targets, where three applies neither. Two things
+   that were drawn outside tone mapping on the other tiers had to be matched by hand: the sky background (drawn as the
+   inverse of Neutral at the current exposure, `inverseNeutral`, tested by round trip) and the lamp pools (a gain of
+   2, because adding to sRGB values and adding to linear ones are different amounts). Golden brightness on `high`
+   is within a few levels of `medium` at every hour (docs/perf.md).
+4. **SMAA replaces MSAA.** The canvas is created without multisampling on `high` (the chain's targets would not use
+   it), so SMAA always runs with the chain, even when a theme turns both bloom and AO off.
+5. **Bloom threshold is judged after exposure** (`bloomThreshold`): about 1.0 by day, 0.8 at night, so by day only real
+   highlights glow and by night lamps, screens and window light do.
+6. **Pixel ratio cap 1.5 while the chain draws** (2 before): it holds several full-size half-float targets. Resize,
+   theme switch, tab hidden (the loop stops), WebGL context loss and restore, and dispose are handled in the host; if
+   the chain can't load or the GPU can't render to half-float, the frame is drawn plainly (no anti-aliasing).
+7. **Statistics.** `renderer.info` is reset by the host once per frame on `high` (the chain renders several times),
+   so `calls` and `triangles` in `/?stats=1` count all passes.
+
+Not done: half-resolution AO (the first lever if `high` is too slow on integrated GPUs), and any frame-rate figure on a
+real GPU, which is the owner's to measure (`/?stats=1&quality=high`).

@@ -223,3 +223,13 @@ the phase.
 - Existing male agents may get a different hairstyle (3 → 4 male models); noted in the CHANGELOG.
 - **Next:** the owner's round-1 review (see "Needs the owner"). Then `npm run release -- 0.2.0` and the merges (PR #14
   into `main`, and this PR into `phase-10`, in that order or this one first).
+
+### 2026-12-10: P10-04 post-fx on `high` built (branch `feat/p10-04-postfx`)
+
+- GTAO (from the scene's own depth, so no second scene pass), bloom and SMAA on `high`, honoring a theme's `postfx`;
+  loaded on demand (`postfx-*.js`, 111.5 kB, 51 kB gzip, only on `high`; main chunk +3.8 kB). `low` and `medium` are
+  unchanged. Decisions: [ADR 0009](../adr/0009-rendering-tiers-and-light.md) (update); numbers and caveats:
+  [docs/perf.md](../perf.md) (software WebGL only).
+- Golden floors hold on `high` for all five themes (within about ±8 of `medium`); shots `shots/p10-04-*.png`.
+- **Needs the owner:** the look and the frame rate of `high` on a real GPU (`/?stats=1&quality=high`); AO is faint and
+  slightly grainy at 1x on flat floors (denoised), which a real display at 1.5x should hide.

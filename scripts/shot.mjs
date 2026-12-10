@@ -112,6 +112,11 @@ async function main() {
   server.stderr.on('data', (d) => (serverLog += d));
   const browser = await launch();
   const errors = [];
+  // On the high tier the post-processing chain is loaded on demand (P10-04): wait for it, so the shot shows it.
+  const settled = async (p) => {
+    if (new URLSearchParams(query).get('quality') !== 'high') return;
+    await p.waitForFunction(() => window.agentOffice.world.stats().postfx.composer, null, { timeout: 120_000 }).catch(() => errors.push('postfx: the post-processing chain did not start on high'));
+  };
   try {
     // wait for the server
     for (let i = 0; i < 50; i++) {
@@ -128,6 +133,7 @@ async function main() {
     page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
     await page.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}${hour ? `&hour=${encodeURIComponent(hour)}` : ''}${thumbs ? '&season=none' : ''}${extra}`);
     await page.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
+    await settled(page);
     await page.waitForTimeout(6000);
     const overview = await page.evaluate(() => window.agentOffice.world.stats());
     await page.screenshot({ path: join(out, 'office.png') });
@@ -182,12 +188,13 @@ async function main() {
           gp.on('pageerror', (e) => errors.push(`golden ${id} ${h} pageerror: ${e.message}`));
           await gp.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}&hour=${encodeURIComponent(h)}&theme=${encodeURIComponent(id)}&season=none${extra}`);
           await gp.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
+          await settled(gp);
           await gp.evaluate(() => {
             document.getElementById('ui').style.visibility = 'hidden';
             document.getElementById('labels').style.visibility = 'hidden';
           });
           await gp.waitForTimeout(6000);
-          const png = await gp.screenshot({ path: join(out, `golden-${id}-${h.replace(':', '')}.png`) });
+          const png = await gp.screenshot({ path: join(out, `golden-${id}-${h.replace(':', '')}.png`), timeout: 180_000 }); // a frame of the post-processing chain takes seconds in software
           goldenStats[id][h] = await gp.evaluate(async (b64) => {
             const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
             const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));

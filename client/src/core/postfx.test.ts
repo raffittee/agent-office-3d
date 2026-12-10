@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bloomThreshold, DEFAULT_POSTFX, NO_POSTFX, postfxPlan, samePlan } from './postfx';
+import { bloomThreshold, DEFAULT_POSTFX, inverseNeutral, neutralToneMap, NO_POSTFX, postfxPlan, samePlan } from './postfx';
 
 describe('postfxPlan (P10-04)', () => {
   it('low and medium never use the composer, whatever the theme asks', () => {
@@ -42,6 +42,36 @@ describe('postfxPlan (P10-04)', () => {
     expect(samePlan(a, { ...a, bloom: 0.4 })).toBe(false);
     expect(samePlan(a, { ...a, ao: !a.ao })).toBe(false);
     expect(samePlan(a, NO_POSTFX)).toBe(false);
+  });
+});
+
+describe('inverseNeutral (the sky drawn for the chain)', () => {
+  const samples: [number, number, number][] = [
+    [0.02, 0.03, 0.08],
+    [0.005, 0.01, 0.03],
+    [0.12, 0.2, 0.4],
+    [0.4, 0.55, 0.7],
+    [0.74, 0.75, 0.78],
+    [0.34, 0.54, 0.82],
+    [0.9, 0.85, 0.7],
+  ];
+
+  it('tone mapping the inverse gives back the wanted colour, at several exposures', () => {
+    for (const exposure of [1, 1.14, 1.18]) {
+      for (const want of samples) {
+        const back = neutralToneMap(inverseNeutral(want, exposure), exposure);
+        for (let i = 0; i < 3; i++) expect(back[i]!).toBeCloseTo(want[i]!, 4);
+      }
+    }
+  });
+
+  it('black stays black, and a dark grey needs more scene light than it shows (the toe darkens it)', () => {
+    expect(inverseNeutral([0, 0, 0], 1.1)).toEqual([0, 0, 0]);
+    expect(inverseNeutral([0.2, 0.2, 0.2], 1)[0]).toBeGreaterThan(0.2);
+  });
+
+  it('stays finite for odd input', () => {
+    for (const v of [...inverseNeutral([-1, 2, 0], 0), ...inverseNeutral([1, 1, 1], 1)]) expect(Number.isFinite(v)).toBe(true);
   });
 });
 

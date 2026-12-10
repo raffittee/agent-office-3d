@@ -48,6 +48,14 @@ A new look, people instead of robots, and you in the office: the Boss.
   and a test fails when a field is added without one. It filters nothing today. It is the groundwork for letting
   someone else look at an office one day ([ADR 0012](docs/adr/0012-visitors-non-goals.md)).
 
+### Post-processing on the highest tier
+
+- **Ambient occlusion, bloom and SMAA on `high`** (Settings → Graphics quality, or `?quality=high`). A theme's
+  `postfx` (`bloom` strength, `ao`) now takes effect there ([docs/themes.md](docs/themes.md)). The code loads only when
+  `high` is picked: `low` and `medium` are unchanged and download nothing extra. The sky, the day and night levels and
+  the tone mapping look the same as on `medium`.
+- The pixel ratio cap on `high` is 1.5 while this chain runs (it was 2).
+
 ### Performance
 
 - At 30 sessions in 6 rooms: 127 draw calls and about 520 k triangles on `medium` (budget: under 300 calls). People
@@ -63,7 +71,6 @@ A new look, people instead of robots, and you in the office: the Boss.
 - **The five themes were refreshed** for the new light and the people (Cozy Cabin, Industrial Loft, Startup and
   Traditional Office in particular: lighter, warmer, with their own brightness floors in the golden-shot checks).
   Startup's neon moved from pink to violet so that the only pink in an office is an agent that needs you.
-- Post-fx on the highest graphics tier is planned for a later release.
 - The widget in the desktop app is still a status view: the Boss and walk mode are in the full window only.
 - The Boss always looks male for now, and uses the page's own activity (not the system idle time) to know you are away.
 

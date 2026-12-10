@@ -142,10 +142,23 @@ win over `kit`). Five or six entries are plenty.
 
 Decor never touches the floor where people walk.
 
-### Not drawn yet
+### Post-processing (`postfx`)
 
-`postfx` (`bloom`, `ao`) is accepted and validated, but not drawn in this version: it costs too much on integrated
-GPUs.
+```json
+"postfx": { "bloom": 0.25, "ao": true }
+```
+
+Drawn on the `high` graphics tier only (Settings → Graphics quality, or `?quality=high`); `low` and `medium` ignore it and
+never load the code for it. It is a request, not a guarantee: a machine without half-float render targets draws the
+plain frame.
+
+- `bloom` (0 to 2): the strength of the glow around the brightest things (lamps, screens, window light after dark,
+  the sun's glint). 0 turns it off.
+- `ao` (`true` or `false`): ambient occlusion, the soft contact shadow under desks and along walls.
+- A pack that doesn't say anything gets a light default (`bloom` 0.2, `ao` on). Say `"bloom": 0` or `"ao": false` to
+  turn one off.
+- Anti-aliasing (SMAA) is always on with the chain: `high` has no multisampled canvas.
+- A theme switch applies the new pack's `postfx` at once.
 
 ## 4. Add a model (optional)
 

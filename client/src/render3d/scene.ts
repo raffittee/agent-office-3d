@@ -16,8 +16,12 @@ export interface SceneParts {
   quality: Quality;
   /** Whether the sun casts shadows (medium and high). */
   shadows: boolean;
-  /** Fits the drawing buffer to the canvas' CSS size; returns true if it changed. */
-  resize(): boolean;
+  /** Set by the post-processing host while its chain draws the frame: the pixel ratio cap is lower then (P10-04). */
+  postfxActive: boolean;
+  /** The drawing buffer's CSS size and capped pixel ratio, as of the last `resize()`. */
+  readonly size: { width: number; height: number; dpr: number };
+  /** Fits the drawing buffer to the canvas' CSS size; returns true if it changed (always re-fits with `force`). */
+  resize(force?: boolean): boolean;
   /** Fits the sun's shadow to the building (metres, ground rectangle) and aims the sun at its centre. */
   setBounds(b: { x0: number; z0: number; x1: number; z1: number }, height: number): void;
   /** Once per frame, before rendering: refreshes the shadow map at the quality's rate and the sky. */
@@ -25,9 +29,12 @@ export interface SceneParts {
   dispose(): void;
 }
 
-/** The device pixel ratio actually used: capped so a 4K or phone screen doesn't triple the fill cost. */
-export function cappedDpr(dpr: number, quality: Quality): number {
-  const cap = quality === 'high' ? 2 : quality === 'medium' ? 1.5 : 1;
+/**
+ * The device pixel ratio actually used: capped so a 4K or phone screen doesn't triple the fill cost. `high` allows 2, but
+ * 1.5 while the post-processing chain draws (P10-04): it holds several full-size half-float targets.
+ */
+export function cappedDpr(dpr: number, quality: Quality, postfx = false): number {
+  const cap = quality === 'high' ? (postfx ? 1.5 : 2) : quality === 'medium' ? 1.5 : 1;
   return Math.max(1, Math.min(dpr || 1, cap));
 }
 
@@ -44,7 +51,8 @@ export function shadowSpec(quality: Quality): { size: number; every: number } | 
 }
 
 export function createScene(canvas: HTMLCanvasElement, quality: Quality = 'medium'): SceneParts {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'low', powerPreference: 'high-performance', alpha: false });
+  // `high` has no multisampled canvas: its post-processing chain ends in SMAA (P10-04)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'medium', powerPreference: 'high-performance', alpha: false });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   // Khronos PBR Neutral: keeps the theme's colors as authored up to bright highlights, then rolls them off softly
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -71,17 +79,16 @@ export function createScene(canvas: HTMLCanvasElement, quality: Quality = 'mediu
   const sky = new Sky(renderer, quality !== 'low');
   scene.background = sky.background;
 
-  let w = 0;
-  let h = 0;
-  let dpr = 0;
-  const resize = (): boolean => {
+  const size = { width: 0, height: 0, dpr: 0 };
+  let postfxActive = false;
+  const resize = (force = false): boolean => {
     const cw = Math.max(1, canvas.clientWidth);
     const ch = Math.max(1, canvas.clientHeight);
-    const d = cappedDpr(window.devicePixelRatio, quality);
-    if (cw === w && ch === h && d === dpr) return false;
-    w = cw;
-    h = ch;
-    dpr = d;
+    const d = cappedDpr(window.devicePixelRatio, quality, postfxActive);
+    if (!force && cw === size.width && ch === size.height && d === size.dpr) return false;
+    size.width = cw;
+    size.height = ch;
+    size.dpr = d;
     renderer.setPixelRatio(d);
     renderer.setSize(cw, ch, false);
     return true;
@@ -99,6 +106,13 @@ export function createScene(canvas: HTMLCanvasElement, quality: Quality = 'mediu
     sky,
     quality,
     shadows: !!spec,
+    get postfxActive() {
+      return postfxActive;
+    },
+    set postfxActive(on: boolean) {
+      postfxActive = on;
+    },
+    size,
     resize,
     setBounds(b, height) {
       bounds.x0 = b.x0;
@@ -111,6 +125,7 @@ export function createScene(canvas: HTMLCanvasElement, quality: Quality = 'mediu
       lastSun.set(Infinity, 0, 0);
     },
     beforeRender(now) {
+      sky.compensate = postfxActive;
       sky.update(now);
       if (!spec) return;
       // the sun moved (time of day, a new building size): refit its shadow camera

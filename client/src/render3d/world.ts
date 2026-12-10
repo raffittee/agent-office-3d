@@ -6,6 +6,7 @@ import type { BossLook } from '../../../shared/profile';
 import { reducedMotion, setMotion, type MotionSetting } from '../a11y';
 import { DEFAULT_WORLD_OPTIONS, migrateCharacters, type CharacterSetting, type WorldOptions } from '../core/options';
 import { BOSS_ID } from '../core/boss/ids';
+import type { PostfxPlan } from '../core/postfx';
 import { Sim } from '../core/sim/sim';
 import type { OfficeStore } from '../net/store';
 import { TileMarker } from './tile-marker';
@@ -25,6 +26,7 @@ import { rimAt } from './rim';
 import { appearanceOf, loadRigModel, RIG_MODELS, RigView, type RigModel } from './rig';
 import { ambientAt, approachAmbient, clampNightBrightness, effectiveHour, lightLevelsAt, NIGHT_BRIGHTNESS_DEFAULT, parseHourParam, type Ambient, type DaylightMode } from '../core/daylight';
 import { updateGlass } from './glass';
+import { PostfxHost } from './postfx-host';
 import { applyDaylight, applyLighting, createScene, type Quality } from './scene';
 import { ScreenView } from './screens';
 import { mx, mz, tm, TILE_M } from './units';
@@ -99,7 +101,7 @@ export interface WorldApi {
   /** The theme in use. */
   theme(): ThemeEntry;
   /** Frame stats for the debug readout and the smoke test. */
-  stats(): { fps: number; cpuMs: number; phases: { sim: number; sync: number; render: number; labels: number }; calls: number; triangles: number; agents: number; rooms: number };
+  stats(): { fps: number; cpuMs: number; phases: { sim: number; sync: number; render: number; labels: number }; calls: number; triangles: number; agents: number; rooms: number; postfx: PostfxPlan };
   /**
    * The Boss from the owner's profile (P10-13): its name, outfit and hair colour, and the seed from the owner id
    * (core/boss/boss.ts seedOf). Kept while the Boss is hidden, so "Show the Boss" brings back the same one.
@@ -171,6 +173,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   const applyTheme = (next: ThemeEntry) => {
     theme = next;
     applyLighting(parts, next.look);
+    post.setRequest(next.look.postfx);
     ambientAt_ = 0;
     models.setTheme(next);
     building.setLook(next.look, models.ready);
@@ -213,6 +216,8 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
   };
   const offThemes = onThemesChanged(() => applyTheme(themeFor(theme.look.id)));
   const rig2d = new CameraRig();
+  // draws the frame: through the post-processing chain on `high` (loaded on demand), straight to the canvas otherwise
+  const post = new PostfxHost(parts, rig2d.camera, theme.look.postfx);
   const overlay = new Overlay(overlayParent);
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
@@ -408,7 +413,9 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     last = t;
     if (elapsed > 0) fps = fps ? fps * 0.95 + (1 / elapsed) * 0.05 : 1 / elapsed;
     const now = Date.now();
-    if (parts.resize() || !framed) rig2d.setViewport(canvas.clientWidth, canvas.clientHeight);
+    const resized = parts.resize();
+    if (resized) post.resize();
+    if (resized || !framed) rig2d.setViewport(canvas.clientWidth, canvas.clientHeight);
     const tSim = performance.now();
     // the simulation keeps real time on slow frames (P8-02): up to 0.5 s per frame, in steps of at most 0.1 s, so
     // agents still walk out at their pace on a slow machine and leavers can't pile up
@@ -449,6 +456,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     building.sync(sim, rig2d.yaw, options.cutaway, now, options.hideProjectNames);
     models.sync(sim, now);
     screens.sync(sim, now);
+    lamps.setChain(parts.postfxActive);
     lamps.sync(sim, theme.look, now);
     const onScreen = (c: { x: number; y: number }) => {
       tmpV.set(mx(c.x), 0.8, mz(c.y));
@@ -475,7 +483,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
     const tRender = performance.now();
     ema('sync', tRender - tSync);
     parts.beforeRender(t);
-    renderer.render(scene, rig2d.camera);
+    post.render(ambient.night);
     const tLabels = performance.now();
     ema('render', tLabels - tRender);
     overlay.update(sim.drawables(), sim.rooms.values(), view(), rig2d, options, selection?.type === 'agent' ? selection.id : null, now);
@@ -605,7 +613,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       soundCbs.add(cb);
       return () => soundCbs.delete(cb);
     },
-    stats: () => ({ fps: Math.round(fps), cpuMs: +cpuMs.toFixed(2), phases: { sim: +phases.sim.toFixed(2), sync: +phases.sync.toFixed(2), render: +phases.render.toFixed(2), labels: +phases.labels.toFixed(2) }, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, agents: sim.chars.size, rooms: [...sim.rooms.values()].filter((r) => !r.ghost).length }),
+    stats: () => ({ fps: Math.round(fps), cpuMs: +cpuMs.toFixed(2), phases: { sim: +phases.sim.toFixed(2), sync: +phases.sync.toFixed(2), render: +phases.render.toFixed(2), labels: +phases.labels.toFixed(2) }, calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, agents: sim.chars.size, rooms: [...sim.rooms.values()].filter((r) => !r.ghost).length, postfx: post.plan() }),
     destroy() {
       stop();
       offSnap();
@@ -621,6 +629,7 @@ export function createWorld(canvas: HTMLCanvasElement, overlayParent: HTMLElemen
       lamps.dispose();
       marker.dispose();
       chars.dispose();
+      post.dispose();
       parts.dispose();
     },
   };

@@ -66,7 +66,7 @@ a pack that says nothing gets `bloom` 0.2 and `ao` on ([docs/themes.md](../theme
 switch. Choices worth keeping:
 
 1. **Loaded on demand.** `postfx.ts` is a dynamic import, fetched only on `high` (a separate 111 kB / 51 kB gzip chunk).
-   `low` and `medium` call `renderer.render` as before and never instantiate the composer; the main chunk grew by 3.8 kB.
+   `low` and `medium` call `renderer.render` as before and never instantiate the composer; the eager chunks grew by about 7 kB.
 2. **Ambient occlusion from the scene's own depth.** The default GTAO pass draws the whole scene a second time for a
    normal buffer, which would double the draw calls on the costliest tier. Here the scene pass writes a depth texture
    and `SharedDepthGTAO` (a subclass that points GTAO at it each frame) derives the normals from it: no second

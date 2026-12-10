@@ -227,7 +227,7 @@ the phase.
 ### 2026-12-10: P10-04 post-fx on `high` built (branch `feat/p10-04-postfx`)
 
 - GTAO (from the scene's own depth, so no second scene pass), bloom and SMAA on `high`, honoring a theme's `postfx`;
-  loaded on demand (`postfx-*.js`, 111.5 kB, 51 kB gzip, only on `high`; main chunk +3.8 kB). `low` and `medium` are
+  loaded on demand (`postfx-*.js`, 111.5 kB, 51 kB gzip, only on `high`; eager chunks +7 kB). `low` and `medium` are
   unchanged. Decisions: [ADR 0009](../adr/0009-rendering-tiers-and-light.md) (update); numbers and caveats:
   [docs/perf.md](../perf.md) (software WebGL only).
 - Golden floors hold on `high` for all five themes (within about ±8 of `medium`); shots `shots/p10-04-*.png`.

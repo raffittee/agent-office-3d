@@ -228,9 +228,9 @@ GTAO reads the depth the scene pass writes, so the scene is not drawn twice.
 
 ### Bundle
 
-`npm run build`: the main chunk grew from 269.19 kB (gzip 96.47) to 272.96 kB (gzip 97.92): +3.8 kB, the host, the pure plan
+`npm run build`: the main chunk grew from 269.19 kB (gzip 96.47) to 272.96 kB (gzip 97.92) and the shared `models` chunk from 778.47 kB (gzip 209.86) to 781.87 kB (gzip 210.94): +7.2 kB (+2.5 kB gzip) in all, the host, the pure plan
 and the sky compensation. The chain itself is a separate chunk, `postfx-*.js`, **111.51 kB (gzip 51.07)**, fetched
-only when the `high` tier is picked, so `low` and `medium` load exactly what they did, plus 3.8 kB.
+only when the `high` tier is picked, so `low` and `medium` load what they did, plus those 7 kB.
 
 ### Golden shots on `high`
 

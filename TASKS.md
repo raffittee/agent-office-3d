@@ -915,6 +915,14 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   `scripts/shot.mjs` gained `--viewport WxH` and `--dialogs`. Tests: `test/ui-layout.test.ts`. Shots: `docs/progress/shots/p10-33-before-*.png`
   and `p10-33-after-*.png` (700x800, 1280x720, and 1000x700 after).
 
+- [x] **P10-34 DOM test for the request card** (S) — acceptance criteria AC5 and AC6 of the v2 design, at DOM level.
+  Done: `ui/request-card.test.ts` (19 tests) drives the real `createRequests` and `createAnchoredCard` and the real `OfficeStore` (fed by a fake
+  event stream) over `ui/test-dom.ts`, a small fake DOM written for it (the repo has no jsdom or happy-dom and gains none). AC5: the card in the
+  Requests panel and the one next to the agent are the same element with the same request id (moved, never cloned), only one set of buttons
+  exists, the dialog takes the focus (not a button), and nothing is sent until Allow or Deny is pressed. AC6: a request answered elsewhere,
+  replaced, or an agent that left closes the card in the same snapshot, with the right note, and the card goes back to the panel. Checked
+  against a mutation (the snapshot handler disabled makes six tests fail).
+
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at
 `medium` at most 300 draw calls for 30 agents and 15 rooms in CI and

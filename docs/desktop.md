@@ -22,7 +22,7 @@ to Gemini CLI, Codex and Claude Code, and keeps your data (`%USERPROFILE%\.agent
 
 | | |
 | --- | --- |
-| **Window mode** | The full office, with the sidebar, feed and details. The `▣` button in the top bar switches to the widget. |
+| **Window mode** | The full office, with the sidebar, feed and details. The widget button (a small window inside a window) in the top bar switches to the widget. |
 | **Widget mode** | A small frameless window with one slim bar: how many agents need you or work, and the buttons `📌` keep on top, `⤢` frame the office, `▢` open the full window, `–` minimize, `✕` close. Drag the bar to move it, drag the edges to resize. The camera keeps the whole office in view. |
 | **Close button** | Hides the app to the tray (it keeps running). Turn that off in the tray menu to make it quit. |
 | **Tray icon** | Click to show or hide. The icon gets a red dot, the taskbar button an overlay dot and the tooltip says who needs you ("2 need you · 3 working"). Right-click for the menu. |
@@ -52,7 +52,7 @@ the app, and read [interactive.md](interactive.md) first.
 | --- | --- |
 | App settings (mode, bounds, tray options) | `%APPDATA%\Agent Office\settings.json` |
 | App log (starting and stopping the server; never conversation content) | `%APPDATA%\Agent Office\logs\desktop.log` |
-| Agent Office's data (names, rooms, hook port), shared with the browser and the command line | `%USERPROFILE%\.agent-office` |
+| Agent Office's data (names, rooms, hook port, your profile), shared with the browser and the command line | `%USERPROFILE%\.agent-office` |
 
 **Port.** The app uses port 4848, or the next free one, and remembers it. If Agent Office is already running (for
 example `agent-office start` in a terminal), the app uses that server instead of starting a second one. Set

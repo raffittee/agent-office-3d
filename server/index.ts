@@ -26,6 +26,7 @@ import { createMessageRoutes } from './messages/http';
 import { MessageRegistry } from './messages/registry';
 import { createPermissionRoutes } from './permissions/http';
 import { PermissionRegistry } from './permissions/registry';
+import { ProfileStore } from './profile';
 
 /** How often agents' processes are checked (the Phase 1 exit asks for status changes within 2 s). */
 const LIVENESS_MS = 2_000;
@@ -114,6 +115,7 @@ const api = createApiHandler({
   sources: () => adapters.sources(),
   providers,
   ingest,
+  profile: new ProfileStore(config.dataDir),
   ...(permissions && messages
     ? (() => {
         const conversation = createConversationRoutes(office, adapters);

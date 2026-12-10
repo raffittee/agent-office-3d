@@ -130,7 +130,10 @@ export type FurnitureKind =
   | 'sink'
   // reception
   | 'reception_desk' // 3x1
-  | 'bench'; // 2x1 seat facing down
+  | 'bench' // 2x1 seat facing down
+  // the Boss's corner (P10-22)
+  | 'boss_desk' // 3x1, a desk_back half as wide again: the Boss sits north of it, facing down
+  | 'boss_chair'; // seat facing down (the Boss's own)
 
 export interface FurnitureDef {
   mount: 'floor' | 'wall';
@@ -192,6 +195,8 @@ export const FURNITURE: Readonly<Record<FurnitureKind, FurnitureDef>> = {
   sink: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: true },
   reception_desk: { mount: 'floor', footprint: { w: 3, h: 1 }, blocks: true },
   bench: { mount: 'floor', footprint: { w: 2, h: 1 }, blocks: false, seat: true },
+  boss_desk: { mount: 'floor', footprint: { w: 3, h: 1 }, blocks: true },
+  boss_chair: { mount: 'floor', footprint: { w: 1, h: 1 }, blocks: false, seat: true },
 };
 
 export const FURNITURE_KINDS = Object.keys(FURNITURE) as FurnitureKind[];

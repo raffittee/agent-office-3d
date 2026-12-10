@@ -4,9 +4,14 @@
 // `machineUntil`, `stallBusy` and `effects` every frame and never writes them.
 // Not ported: social life (gatherings, personas, wallets: Phase 6), GitHub room effects (backlog), the World visitor
 // (never), debug injection, and the 2D art module (appearance comes from the seed in Phase 3).
+import { mulberry32 } from '../../../../shared/hash';
 import { t } from '../../../../shared/i18n';
 import type { AgentInfo, OfficeSnapshot, RoomInfo } from '../../../../shared/protocol';
 import { COL_W, COMPACT_DELAY_MS, DISMANTLE_DELAY_MS, FOOT_DX, FOOT_DY, MISSING_DEBOUNCE_MS, RUN_SPEED, TILE, WALK_SPEED } from '../constants';
+import { BOSS_DEFAULT_SEED, BossActor, bossInfo } from '../boss/boss';
+import { Arbiter } from '../boss/arbiter';
+import { dispatch, queueErrand, type PlayerCommand } from '../boss/commands';
+import { OwnerActionQueue } from '../boss/owner-actions';
 import { assembleBuilding, type BuildingLayout } from '../layout/building';
 import { RECEPTION_ID } from '../layout/core';
 import { columnsFor, inRect } from '../layout/geometry';
@@ -75,8 +80,23 @@ function between(rng: () => number, a: number, b: number): number {
   return a + rng() * (b - a);
 }
 
+/** The Boss fades in or out over this long (seconds). */
+const BOSS_FADE_S = 1;
+
 export class Sim {
   readonly chars = new Map<string, Character>();
+  /**
+   * The Boss (P10-23, design R1): drawn with the agents (drawables()) but never in `chars`, so no agent loop sees it,
+   * and it reserves no spot. null = off.
+   */
+  boss: BossActor | null = null;
+  /** Who steers the Boss: its director or the player in walk mode (P10-17). */
+  readonly arbiter = new Arbiter();
+  /** Owner actions the server accepted (P10-16): the UI pushes, `tickBoss` drains into the director. */
+  readonly bossActions = new OwnerActionQueue();
+  /** The owner is away: the Boss goes to its desk and fades out (P10-15). */
+  private bossAway = false;
+  private bossTickAt: number | null = null;
   readonly rooms = new Map<string, RoomState>();
   readonly spots = new SpotRegistry();
   /** Idle agents' gatherings (P6-01). */
@@ -496,6 +516,131 @@ export class Sim {
         }
       }
     }
+    // restyle() comes through here too: the Boss sits at the new building's boss desk
+    this.seatBoss();
+  }
+
+  // =================================================================== the Boss
+
+  /**
+   * Turns the Boss on or off; on, it sits at the boss desk. `name` renames a Boss that is already there; `seed` (from
+   * the owner's profile, boss.ts seedOf) gives it its own look and random stream, kept until another one comes.
+   */
+  setBoss(on: boolean, name: string = t('Boss'), seed?: number): void {
+    if (!on) {
+      this.boss = null;
+      this.arbiter.exitWalk();
+      this.bossAway = false;
+      this.bossTickAt = null;
+      return;
+    }
+    const nextSeed = seed ?? this.boss?.ch.info.seed ?? BOSS_DEFAULT_SEED;
+    if (!this.boss || this.boss.ch.info.seed !== nextSeed) {
+      this.boss = new BossActor(bossInfo(name, nextSeed), mulberry32(nextSeed));
+      this.arbiter.exitWalk();
+      this.bossAway = false;
+      this.bossTickAt = null;
+    }
+    else if (this.boss.ch.info.name !== name) this.boss.ch.info = { ...this.boss.ch.info, name };
+    this.seatBoss();
+  }
+
+  /**
+   * A command from the player for the Boss (P10-27, core/boss/commands.ts). false, with nothing changed, when it is
+   * invalid or the Boss is off. Never touches an agent.
+   */
+  dispatch(cmd: PlayerCommand): boolean {
+    return dispatch(this, cmd);
+  }
+
+  /**
+   * One frame of the Boss (P10-14..17), called by the UI after `update`. It asks the arbiter (walk mode times out),
+   * asks the director for an errand, queues it, fades the Boss in or out, and runs the Boss's own steps. Returns
+   * 'timeout' on the frame walk mode hands the Boss back (the UI shows a toast).
+   *
+   * Honesty (AC1): this reads the agents (their status, to find the waiting ones, and their ids) and never writes to
+   * one. The steps run through `runStep` on `boss.ch`, which is outside `chars`, so no agent loop, spot, elevator or
+   * busy-tile set ever sees the Boss. Only go/enter/exit/act steps are accepted, so a step can't touch shared state.
+   */
+  tickBoss(input: { present: boolean }, now: number): 'timeout' | null {
+    const boss = this.boss;
+    if (!boss) return null;
+    const ch = boss.ch;
+    // a frame after a long pause (a hidden tab) is one short frame, not an hour of walking
+    const dt = this.bossTickAt === null ? 0 : Math.min(0.25, Math.max(0, (now - this.bossTickAt) / 1000));
+    this.bossTickAt = now;
+
+    let result: 'timeout' | null = null;
+    if (this.arbiter.tick(now) === 'timeout') {
+      boss.control = 'director';
+      ch.queue = [];
+      if (ch.step?.t === 'go' || ch.step?.t === 'act') ch.step = null;
+      result = 'timeout';
+    }
+
+    const spot = this.spots.ofKind('boss')[0];
+    const waiting: string[] = [];
+    const known = new Set<string>();
+    for (const a of this.chars.values()) {
+      if (a.leaving || a.gone) continue;
+      known.add(a.id);
+      if (a.info.status === 'waiting') waiting.push(a.id);
+    }
+    const errand = boss.director.decide({
+      now,
+      present: input.present,
+      control: this.arbiter.control,
+      busy: !!ch.step || ch.queue.length > 0,
+      atDesk: !!spot && ch.atSpot === spot.id,
+      waiting,
+      known,
+      actions: this.bossActions.drain(),
+    });
+    if (errand) {
+      if (errand.kind === 'away') this.bossAway = true;
+      if (errand.kind === 'back') this.bossAway = false;
+      // queueErrand false = nothing to walk to (the agent just left): the errand is dropped silently
+      if (errand.kind === 'away') {
+        if (!(spot && ch.atSpot === spot.id)) queueErrand(this, { kind: 'return' });
+      } else if (errand.kind !== 'back') queueErrand(this, errand);
+    }
+
+    ch.updateLane(dt);
+    this.runBossStep(ch, dt, now);
+    // faded out only while sitting at the desk; walking to it first
+    const seated = !!spot && ch.atSpot === spot.id && !ch.step && ch.queue.length === 0;
+    if (this.bossAway) {
+      if (seated) ch.alpha = Math.max(0, ch.alpha - dt / BOSS_FADE_S);
+    } else ch.alpha = Math.min(1, ch.alpha + dt / BOSS_FADE_S);
+    return result;
+  }
+
+  private runBossStep(ch: Character, dt: number, now: number): void {
+    if (!ch.step) {
+      ch.step = ch.queue.shift() ?? null;
+      ch.stepT = 0;
+      ch.stepStarted = false;
+    }
+    const s = ch.step;
+    if (!s) return;
+    // the only steps the Boss may run: they move or pose the Boss itself (a `machine` would mark a shared coffee machine
+    // as in use)
+    const allowed = s.t === 'go' || s.t === 'enter' || s.t === 'exit' || (s.t === 'act' && !s.machine);
+    const done = allowed ? this.runStep(ch, s, dt, now) : true;
+    ch.stepT += dt * 1000;
+    if (done) ch.step = null;
+  }
+
+  /** Everyone the renderer draws: the agents, then the Boss when it is on. Agent-only code keeps reading `chars`. */
+  *drawables(): Generator<Character> {
+    yield* this.chars.values();
+    if (this.boss) yield this.boss.ch;
+  }
+
+  /** Puts the Boss back on the building's 'boss' spot (after a relayout or a theme switch). */
+  private seatBoss(): void {
+    const spot = this.spots.ofKind('boss')[0];
+    if (this.boss && spot) this.boss.seatAt(spot);
   }
 
   // =================================================================== per-frame update
@@ -509,6 +654,7 @@ export class Sim {
       this.runCharacter(ch, dt, now);
     }
     this.social.update(now);
+    this.boss?.update(dt);
     for (const [id, ch] of this.chars) {
       if (ch.gone) {
         this.spots.releaseAll(id);

@@ -1,36 +1,18 @@
 /* App shell: the 3D canvas fills the window; #ui is a transparent layer above it that only its panels catch input in. */
+/* The colours come from client/src/ui/tokens.ts (P10-02): installTokens() writes --bg, --panel, --text, --text-muted,
+   --accent, --accent-text, --alert, --alert-text, --ok, --line and --shadow on <html> for the clay-day or lamplight-night
+   palette (prefers-color-scheme, or a forced data-theme="light|dark"). This file only uses them. */
 :root {
   color-scheme: light dark;
-  --bg: #e9e6e1;
-  --panel: rgba(250, 249, 246, 0.94);
-  --panel-solid: #faf9f6;
-  --text: #22252a;
-  --muted: #6a6f78;
-  --border: rgba(34, 37, 42, 0.14);
-  --accent: #3b7bd8;
-  --alert: #d9822b;
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.14);
+  /* the floating panels: the panel colour, slightly see-through */
+  --panel-glass: color-mix(in srgb, var(--panel) 94%, transparent);
   font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
-    --bg: #15171b;
-    --panel: rgba(28, 31, 37, 0.94);
-    --panel-solid: #1c1f25;
-    --text: #e6e8ec;
-    --muted: #9aa0aa;
-    --border: rgba(230, 232, 236, 0.14);
-    --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 :root[data-theme='dark'] {
-  --bg: #15171b;
-  --panel: rgba(28, 31, 37, 0.94);
-  --panel-solid: #1c1f25;
-  --text: #e6e8ec;
-  --muted: #9aa0aa;
-  --border: rgba(230, 232, 236, 0.14);
-  --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
 }
 
 html,

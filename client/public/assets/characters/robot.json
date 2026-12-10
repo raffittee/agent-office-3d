@@ -4,8 +4,8 @@
   "height": 4.461,
   "scale": 0.269,
   "seat": {
-    "back": 0,
-    "up": 0.3
+    "back": 0.18,
+    "up": 0.235
   },
   "clips": {
     "idle": "Idle",
@@ -17,7 +17,9 @@
     "no": "No",
     "thumbsUp": "ThumbsUp",
     "dance": "Dance",
-    "jump": "Jump"
+    "jump": "Jump",
+    "walkSpeed": 1.15,
+    "runSpeed": 2.1
   },
   "holdClips": [
     "sit"

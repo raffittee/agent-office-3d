@@ -140,9 +140,17 @@ describe('seats and reservations', () => {
   it('groups (pairs) are only offered whole', () => {
     const reg = new SpotRegistry();
     reg.setSpots([spot('t1', 'talk', { group: 'g' }), spot('t2', 'talk', { group: 'g' })]);
-    expect(reg.findFreeGroup('talk')?.length).toBe(2);
+    const rng = () => 0.5;
+    expect(reg.findFreeGroup('talk', { rng })?.length).toBe(2);
     reg.reserve('t2', 'x');
-    expect(reg.findFreeGroup('talk')).toBeNull();
+    expect(reg.findFreeGroup('talk', { rng })).toBeNull();
+  });
+
+  it('the group draw follows the rng it is given (deterministic, no Math.random)', () => {
+    const reg = new SpotRegistry();
+    reg.setSpots([spot('a1', 'talk', { group: 'a' }), spot('a2', 'talk', { group: 'a' }), spot('b1', 'talk', { group: 'b' }), spot('b2', 'talk', { group: 'b' })]);
+    expect(reg.findFreeGroup('talk', { rng: () => 0 })?.[0]?.group).toBe('a');
+    expect(reg.findFreeGroup('talk', { rng: () => 0.99 })?.[0]?.group).toBe('b');
   });
 
   it('reservations of spots that no longer exist are returned', () => {

@@ -16,3 +16,11 @@ assets-src/
 docker-compose.override.yml
 release/
 desktop/out/
+
+# Raw third-party packs (large; read locally by the asset pipeline, never committed)
+assets-incoming/*
+!assets-incoming/README.md
+!assets-incoming/LICENSE*
+!assets-incoming/.gitkeep
+__pycache__/
+*.pyc

@@ -63,6 +63,16 @@ describe('sidebar tree', () => {
     expect(sidebarTree(S, { ...all, query: 'nothing here' })).toEqual([]);
   });
 
+  it('hidden project names: a room is found by its placeholder, never by its real name or path (P10-25)', () => {
+    const hide = { ...all, hideProjectNames: true };
+    expect(sidebarTree(S, { ...hide, query: 'api' })).toEqual([]);
+    expect(sidebarTree(S, { ...hide, query: '/home/dev' })).toEqual([]);
+    expect(sidebarTree(S, { ...hide, query: 'room 2' }).map((r) => r.room.name)).toEqual(['api']);
+    expect(sidebarTree(S, { ...hide, query: 'room 2' })[0]!.agents.map((a) => a.agent.name)).toEqual(['Gem']);
+    // the tree itself is the same: only the search changes
+    expect(sidebarTree(S, hide).map((r) => r.room.id)).toEqual(sidebarTree(S, all).map((r) => r.room.id));
+  });
+
   it('the provider filter keeps only the chosen providers', () => {
     const tree = sidebarTree(S, { query: '', providers: new Set(['gemini-cli'] as const) });
     expect(tree.flatMap((r) => r.agents.map((a) => a.agent.name))).toEqual(['Gem']);

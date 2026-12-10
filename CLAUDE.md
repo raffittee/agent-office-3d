@@ -1,6 +1,6 @@
 # Agent Office — guide for AI agents
 
-> **Status: Phases 0–9 done (Phase 9: the Windows desktop app and widget; macOS and Linux builds are P9-11, later), v0.1.0 prepared (pending on the user's machine: a live Gemini CLI check, the frame-rate checks, the Claude usage tap, a look and listen at Phase 6, the Phase 7 hook and plugin on a real session, Docker against real agent folders, and the desktop app on a real desktop: widget, tray, notifications). Next: the backlog in TASKS.md.** The phased plan lives in [TASKS.md](TASKS.md).
+> **Status: Phases 0–9 done (Phase 9: the Windows desktop app and widget; macOS and Linux builds are P9-11, later), v0.1.0 prepared (pending on the user's machine: a live Gemini CLI check, the frame-rate checks, the Claude usage tap, a look and listen at Phase 6, the Phase 7 hook and plugin on a real session, Docker against real agent folders, and the desktop app on a real desktop: widget, tray, notifications). Phase 10 (v0.2: people, the Boss, walk mode, the HUD, privacy settings) is built on branch `phase-10` and the v0.2.0 release documents are prepared (CHANGELOG, ADRs 0010 to 0012, `docs/perf.md`); `npm run release -- 0.2.0`, the tag and the merge to `main` wait for the owner's review of the look and of the frame rates on a real GPU. Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md) and [the v2 design](docs/superpowers/specs/2026-12-09-virtual-world-v2-design.md). Moved after v0.2: P10-04 (post-fx, now built on branch `feat/p10-04-postfx`, pending the owner's look at it on a real GPU) and P10-10 (theme refresh).** The phased plan lives in [TASKS.md](TASKS.md).
 > Provider facts: [docs/providers/](docs/providers/). Decisions: [docs/adr/](docs/adr/). Spike results:
 > [docs/spikes/](docs/spikes/).
 
@@ -228,7 +228,8 @@ Source of truth: [`shared/theme.ts`](shared/theme.ts) (P4-01; types, validator, 
 - Themes never change paths, spots or behaviors. Layout templates differ in arrangement (walls and partitions), but
   each one must produce the same spots (`client/src/core/layout/templates.test.ts`). A live theme switch calls
   `Sim.restyle()`, which keeps every agent's desk and errand.
-- `postfx` is validated but not drawn in v1 (performance budget).
+- `postfx` is drawn on the `high` tier only (P10-04: GTAO, bloom and SMAA, loaded on demand; `core/postfx.ts` decides,
+  `render3d/postfx.ts` draws); `low` and `medium` ignore it. See [ADR 0009](docs/adr/0009-rendering-tiers-and-light.md).
 
 ## Provider notes
 
@@ -420,17 +421,18 @@ Update this table as commands land. *(planned)* marks the ones that don't exist 
 | `node spikes/renderer/measure.mjs` · `node spikes/assets/measure.mjs <dir>` | Re-run the Phase 0 measurements |
 | `npm run demo` | Dev mode with simulated agents from several providers (`AGENT_OFFICE_DEMO=1` or `--demo` on any run) |
 | `npm run hooks:install -- --provider gemini-cli` · `--provider codex` · `--provider claude-code` | Install a provider's hooks (Gemini: `--profile light` or `full`; Claude Code: the permission hook, P7; also `hooks:status`, `hooks:uninstall`) |
-| `npm run assets:fetch` · `npm run assets:build` | Download pinned asset sources into `assets-src/`, then build the committed GLBs and profiles |
-| `npm run shot` | After `npm run build`: screenshot the demo office in Chrome (`--sessions 30`, `--out <dir>`); CI runs it |
+| `npm run assets:fetch` · `npm run assets:build` | Download pinned asset sources into `assets-src/` (local packs in `assets-incoming/` are only verified), then build the committed GLBs and profiles (`-- human-m-parted --tris 6000 --out <dir> --suffix -6k` for measurement builds) |
+| `npm run shot` | After `npm run build`: screenshot the demo office in Chrome (`--sessions 30`, `--out <dir>`, `--query humans=1`); CI runs it |
 | `npm run usage:install` · `usage:status` · `usage:uninstall` | Put the statusline tap in front of each Claude Code account's statusline (plan usage) |
 | `npm run theme:check` · `npm run theme:new -- <id>` | Validate theme packs (`-- --write-schema` regenerates the schema) and scaffold a new one |
-| `npm run soak -- --hours 8` | Accelerated soak: demo, reducer and client sim on a simulated clock; heap and per-frame cost (P8-02) |
+| `npm run soak -- --hours 8` | Accelerated soak: demo, reducer and client sim on a simulated clock, with the Boss on (`-- --no-boss` to compare); heap, per-frame cost and a check that the Boss never enters the per-agent state (P8-02, P10-18) |
 | `npm run docker:up` · `npm run docker:down` | Docker with read-only mounts of only what the office reads (`-- --dry-run` prints them) |
 | `npm run release -- <version>` | Checks, then sets the version in package.json, the lockfile and the plugin; needs a CHANGELOG.md section |
 | `npm run package` · `npm run package:smoke -- <folder> [--installer]` | Build the release package into `release/` (after `npm run build`) · unpack-and-run test of it; the `release` branch pipeline ([docs/releasing.md](docs/releasing.md)) publishes it |
 | `npm run desktop:install` · `desktop:dev` · `desktop:build` · `desktop:typecheck` | The desktop app: install Electron (in `desktop/`), run it from the sources, build the Windows installer, type-check its Electron files ([docs/desktop.md](docs/desktop.md)) |
 | `/preview.html?theme=<id>` | Every furniture kind of a theme side by side (hot-reloads under `npm run dev`) |
 | `npm run shot -- --themes` · `-- --thumbs` | Screenshot every theme (CI) · rewrite the theme picker thumbnails |
+| `npm run shot -- --golden` | Shoot the office at 08:00, 13:30, 18:30 and 22:30 and fail if its mean brightness drops below a floor (CI) |
 
 ## How to work in this repo
 
@@ -488,3 +490,19 @@ Update this table as commands land. *(planned)* marks the ones that don't exist 
   [ADR 0007](docs/adr/0007-desktop-app.md) and [docs/plans/desktop-widget.md](docs/plans/desktop-widget.md).
 
 ADRs are listed in [docs/adr/README.md](docs/adr/README.md).
+
+## Senior team workflow
+
+This project has a virtual senior team of subagents: `senior-pm`, `senior-architect`, `senior-engineer`, `senior-uiux-frontend`, `senior-qa`.
+The team **scales automatically** by project tier (T1 personal → T3 business-grade) and change size (XS → L). The rules are in `.claude/team/scaling-rules.md`, the settings in `.claude/team-profile.md` (default mode: **auto**), and usage estimates in `.claude/team/cost-estimates.md`.
+
+Use the team with Superpowers like this:
+
+1. **Overview.** When I want to brainstorm a new project or an M/L feature, run `/team-brainstorm` FIRST. Product, architecture, data, UX/design, engineering and quality each give their perspective in parallel, and the result is saved as an overview in `docs/overview/`. For XS/S changes, skip it and go straight to `superpowers:brainstorming`.
+2. **Brainstorm.** After I've decided on the overview, continue with `superpowers:brainstorming`, using the overview as its starting context. Ask only about what is still open, and don't re-ask what the overview covered.
+3. **Design gate.** After the design doc is written and BEFORE invoking `superpowers:writing-plans`, run `/team-review` on the design doc. It decides which roles are needed, shows the estimated usage, and waits for my decisions. This project rule takes precedence over the brainstorming skill's "invoke writing-plans next" step. If `/team-review` decides no review is needed (e.g. XS, or mode off), continue straight away.
+4. **Plan gate.** After `writing-plans`, run `/team-review` on the plan. It skips itself automatically when the scaling rules say a plan review isn't needed.
+5. **Build.** When executing the plan, dispatch `senior-engineer` (IMPLEMENT mode) for backend/core tasks and `senior-uiux-frontend` (IMPLEMENT mode) for UI tasks, passing the project's depth.
+6. **Verify.** Before merging or calling the work done, run `/team-verify`.
+
+Never dispatch the team without first showing the sizing block (roles or lenses, depth, skipped ones, estimated usage).

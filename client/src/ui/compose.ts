@@ -5,6 +5,7 @@ import { MESSAGE_MAX } from '../../../shared/messages';
 import { t } from '../../../shared/i18n';
 import type { AgentInfo, OutboxMessage } from '../../../shared/protocol';
 import { button, el } from './dom';
+import { reportOwnerAction } from './owner-actions';
 
 /** How a message's status reads under the box. */
 export function statusText(m: Pick<OutboxMessage, 'status' | 'error'>): string {
@@ -73,6 +74,7 @@ export function createCompose(): Compose {
       const res = await fetch('/api/messages', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agentId, text }) });
       const body = (await res.json().catch(() => ({}))) as OutboxMessage & { error?: string };
       if (res.ok) {
+        reportOwnerAction(res, 'messaged', agentId);
         box.value = '';
         drafts.delete(agentId);
         status.textContent = statusText(body);

@@ -1,10 +1,11 @@
 // Top bar counters, activity feed, toasts and the hover tooltip (P2-09/P2-10).
 import { t } from '../../../shared/i18n';
 import type { AgentStatus, NoticeLevel } from '../../../shared/protocol';
+import { displayRoomName, displayRoomText } from '../core/display-names';
 import type { ConnectionState, OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
-import { button, el } from './dom';
-import { ago, countByStatus, STATUS_COLORS, statusLabel } from './model';
+import { button, el, iconButton, lineNodes } from './dom';
+import { ago, agentLine, countByStatus, STATUS_COLORS, statusLabel } from './model';
 import { createUsage } from './usage';
 
 export function createTopbar(store: OfficeStore, world: WorldApi, actions: { settings(): void; help(): void; history(): void }, extra: HTMLElement[] = []): HTMLElement {
@@ -15,7 +16,7 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
   const conn = el('div', 'ui-conn');
   const shown: AgentStatus[] = ['waiting', 'working', 'shell', 'idle'];
   // session history (P7-05): only with the interactive features on
-  const history = button('🕘', t('Session history'), actions.history);
+  const history = iconButton('history', t('Session history'), actions.history);
   history.hidden = true;
   store.on('snapshot', (snap) => (history.hidden = !snap.meta.interactive));
   root.append(
@@ -24,13 +25,13 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
     createUsage(store),
     el('div', 'ui-spacer'),
     conn,
-    button('⤢', t('Frame the office (F)'), () => world.overview()),
-    button('⟲', t('Turn left (Q)'), () => world.rotate(1)),
-    button('⟳', t('Turn right (E)'), () => world.rotate(-1)),
+    iconButton('frame', t('Frame the office (F)'), () => world.overview()),
+    iconButton('rotate-left', t('Turn left (Q)'), () => world.rotate(1)),
+    iconButton('rotate-right', t('Turn right (E)'), () => world.rotate(-1)),
     history,
     ...extra,
-    button('⚙', t('Settings (,)'), actions.settings),
-    button('?', t('Help (?)'), actions.help),
+    iconButton('settings', t('Settings (,)'), actions.settings),
+    iconButton('help', t('Help (?)'), actions.help),
   );
   const renderCounts = () => {
     const c = countByStatus(store.snapshot?.agents ?? []);
@@ -52,9 +53,12 @@ export function createTopbar(store: OfficeStore, world: WorldApi, actions: { set
     closed: t('disconnected, retrying…'),
     mock: t('demo in this browser'),
   };
+  // after the first connection, "connecting…" is a reconnect: the same word as the HUD's pill
+  let everOpen = false;
   const renderConn = (s: ConnectionState) => {
+    if (s === 'open') everOpen = true;
     conn.className = `ui-conn ${s}`;
-    conn.replaceChildren(el('b'), LABELS[s]);
+    conn.replaceChildren(el('b'), el('span', 'ui-conn-label', s === 'connecting' && everOpen ? t('reconnecting…') : LABELS[s]));
     if (s === 'closed') {
       conn.append(' ', button(t('Retry now'), t('Reconnect now'), () => store.reconnectNow()));
     }
@@ -89,12 +93,16 @@ export function createFeed(store: OfficeStore, world: WorldApi): HTMLElement {
   });
   const render = () => {
     const now = Date.now();
+    const hide = world.getOptions().hideProjectNames;
     const items = store.feed.slice(-40).reverse();
     body.replaceChildren(
       ...(items.length
         ? items.map((f) => {
             const row = el('div', 'ui-feed-item');
-            row.title = `${f.agentName} · ${f.roomName}\n${f.activity.detail ?? f.activity.text}`;
+            // the feed item carries the room's name only; its room (by id) gives the slot for the placeholder
+            const room = store.room(f.roomId);
+            const where = hide ? (room ? displayRoomName(room, true) : '') : f.roomName;
+            row.title = `${f.agentName} · ${where}\n${displayRoomText(f.activity.detail ?? f.activity.text, room, hide)}`;
             row.tabIndex = 0;
             row.setAttribute('role', 'button');
             row.append(el('span', '', f.activity.icon), el('span', '', `${f.agentName}: ${f.activity.text}`), el('time', '', ago(now - f.activity.at)));
@@ -112,19 +120,32 @@ export function createFeed(store: OfficeStore, world: WorldApi): HTMLElement {
     );
   };
   store.on('feed', render);
+  world.onOptions((o) => {
+    if (o.hideProjectNames !== undefined) render();
+  });
   setInterval(render, 15_000);
   render();
   return root;
 }
 
-const LEVEL_COLORS: Record<NoticeLevel, string> = { info: '#3b7bd8', success: '#2e9d4f', warn: '#e0861f', alert: '#d9534f' };
+// the design tokens (ui/tokens.ts); 'alert' notices are almost all "needs you", so they take the reserved hue
+const LEVEL_COLORS: Record<NoticeLevel, string> = { info: 'var(--accent)', success: 'var(--ok)', warn: 'var(--warn)', alert: 'var(--alert)' };
+
+/** A quiet, self-closing toast in the toasts container (a polite live region): news that needs no click. */
+export function quietToast(root: HTMLElement, text: string): void {
+  const toast = el('div', 'ui-toast', text);
+  toast.style.setProperty('--c', 'var(--accent)');
+  root.prepend(toast);
+  while (root.children.length > 4) root.lastElementChild?.remove();
+  setTimeout(() => toast.remove(), 6_000);
+}
 
 export function createToasts(store: OfficeStore, world: WorldApi): HTMLElement {
   const root = el('div', 'ui-toasts');
   root.setAttribute('role', 'status');
   root.setAttribute('aria-live', 'polite');
   store.on('notice', (n) => {
-    const toast = el('div', 'ui-toast', n.text);
+    const toast = el('div', 'ui-toast', displayRoomText(n.text, n.roomId ? store.room(n.roomId) : undefined, world.getOptions().hideProjectNames));
     toast.style.setProperty('--c', LEVEL_COLORS[n.level]);
     // "needs you" is announced at once; the rest waits its turn (the container is a polite live region)
     if (n.level === 'alert') toast.setAttribute('role', 'alert');
@@ -154,8 +175,7 @@ export function createHoverTip(store: OfficeStore, world: WorldApi): HTMLElement
       tip.hidden = true;
       return;
     }
-    const line = a.status === 'waiting' ? `✋ ${a.waitingFor ?? t('needs you')}` : a.activity ? `${a.activity.icon} ${a.activity.text}` : statusLabel(a.status);
-    tip.replaceChildren(el('b', '', `${a.name} · ${statusLabel(a.status)}`), line);
+    tip.replaceChildren(el('b', '', `${a.name} · ${statusLabel(a.status)}`), ...lineNodes(agentLine(a)));
     const r = (document.getElementById('world') as HTMLElement).getBoundingClientRect();
     tip.style.left = `${hit.x + r.left}px`;
     tip.style.top = `${hit.y + r.top}px`;

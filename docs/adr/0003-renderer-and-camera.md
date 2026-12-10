@@ -37,3 +37,13 @@ UHD Graphics, 1920×1080).
 - Label decluttering (P2-08) is required: labels collide at overview zoom.
 - Performance budgets are measured as GPU-synced frame cost ("burst ms"). Headless rAF fps is capped at ~55 Hz and
   hides headroom.
+
+## Update (v2, 2026-12-09)
+
+The camera is unchanged: orthographic isometric, 90 degree steps, the cutaway walls. What changed is how it is
+reached. Its keys (`W A S D` and the arrows to move, `Q` and `E` to turn, `+` and `-` to zoom, `F` to frame the
+office) no longer have a handler of their own on the canvas. They go through the one input router
+([ADR 0011](0011-interaction-layer.md): `routeKey` decides, `cameraKey` in `render3d/camera.ts` carries out), so they
+are ignored while you type in a field or have a dialog open, and Esc closes one layer per press before it reaches the
+camera. The walls in front, the rotation and the zoom limits are as decided above. Walk mode (`G`) adds a ground pick
+(`world.groundTile`, from the camera's `groundAt`) for the click that sends the Boss somewhere.

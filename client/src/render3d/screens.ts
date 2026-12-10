@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Sim } from '../core/sim/sim';
 import type { Character } from '../core/sim/character';
 import type { ScreenMode } from '../core/vocab';
+import { ALERT_GLOW, ALERT_HUE, CLAY_DAY } from '../ui/tokens';
 import { deskScreen, deskScreenMode, SCREEN_MODES } from './screens-model';
 import { TILE_M, UNIT_M } from './units';
 
@@ -94,9 +95,10 @@ function drawTile(ctx: CanvasRenderingContext2D, mode: ScreenMode, x0: number, y
       }
       return;
     case 'alert':
-      ctx.fillStyle = tick % 2 ? '#ffb347' : '#e0861f';
+      // the reserved "needs you" hue (ui/tokens.ts), blinking with a lighter step of itself
+      ctx.fillStyle = tick % 2 ? ALERT_GLOW : ALERT_HUE;
       ctx.fillRect(x0 + 8, y0 + 8, s - 16, s - 16);
-      ctx.fillStyle = '#3a2300';
+      ctx.fillStyle = CLAY_DAY.alertText;
       ctx.fillRect(x0 + s / 2 - 6, y0 + 28, 12, 50);
       ctx.fillRect(x0 + s / 2 - 6, y0 + 88, 12, 12);
       return;

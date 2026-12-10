@@ -11,8 +11,10 @@ import { applyLighting, createScene } from './render3d/scene';
 import { TILE_M } from './render3d/units';
 import { showroom } from './themes/preview-layout';
 import { onThemesChanged, themeById, themes, type ThemeEntry } from './themes/registry';
+import { installTokens } from './ui/tokens';
 import type { FurnitureKind } from './core/vocab';
 
+installTokens();
 const canvas = document.getElementById('world') as HTMLCanvasElement;
 const labels = document.getElementById('labels') as HTMLElement;
 const ui = document.getElementById('ui') as HTMLElement;
@@ -88,9 +90,9 @@ ui.append(bar);
 const style = document.createElement('style');
 style.textContent = `
 .pv-bar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 12px; align-items: center; padding: 10px 14px;
-  border-radius: 12px; background: var(--panel-solid); box-shadow: var(--shadow); font-size: 13px; color: var(--text); flex-wrap: wrap; }
-.pv-bar select { height: 28px; border-radius: 7px; border: 1px solid var(--border); background: var(--panel-solid); color: var(--text); font: inherit; }
-.pv-info { flex: 1; min-width: 200px; color: var(--muted); }
+  border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); font-size: 13px; color: var(--text); flex-wrap: wrap; }
+.pv-bar select { height: 28px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+.pv-info { flex: 1; min-width: 200px; color: var(--text-muted); }
 .pv-bar a { color: var(--accent); }
 .pv-label { position: absolute; transform: translate(-50%, 0); padding: 1px 6px; border-radius: 6px; font: 11px/1.4 system-ui, sans-serif;
   background: rgba(20, 22, 26, 0.72); color: #fff; white-space: nowrap; pointer-events: none; }

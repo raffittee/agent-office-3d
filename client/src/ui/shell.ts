@@ -5,7 +5,7 @@ import { t } from '../../../shared/i18n';
 import type { OfficeStore } from '../net/store';
 import type { WorldApi } from '../render3d/world';
 import { modal } from './dialogs';
-import { button, el } from './dom';
+import { button, el, iconButton } from './dom';
 import { countByStatus } from './model';
 
 export type ShellMode = 'window' | 'widget';
@@ -85,9 +85,9 @@ export function createShell(root: HTMLElement, store: OfficeStore, world: WorldA
   if (!bridge || !mode) return NONE;
   document.documentElement.classList.add('shell-desktop', `shell-${mode}`);
   bridge.onOpenIntegrations(() => dialog(() => openIntegrations(root, bridge)));
-  const integrations = button('🔌', t('Hooks and integrations'), () => dialog(() => openIntegrations(root, bridge)));
+  const integrations = iconButton('plug', t('Hooks and integrations'), () => dialog(() => openIntegrations(root, bridge)));
   if (mode === 'window') {
-    const widget = button('▣', t('Switch to the widget'), () => void bridge.setMode('widget'));
+    const widget = iconButton('widget', t('Switch to the widget'), () => void bridge.setMode('widget'));
     return { mode, topbarButtons: [widget, integrations], insets: null };
   }
   root.append(createWidgetBar(store, world, bridge));
@@ -121,12 +121,12 @@ function createWidgetBar(store: OfficeStore, world: WorldApi, bridge: ShellBridg
   };
   store.on('snapshot', render);
   render();
-  const pin = button('📌', t('Keep on top'), () => void bridge.togglePinned(), 'ui-btn ui-shell-btn');
+  const pin = iconButton('pin', t('Keep on top'), () => void bridge.togglePinned(), 'ui-btn ui-shell-btn');
   pin.setAttribute('aria-pressed', 'true');
-  const frame = button('⤢', t('Frame the office'), () => world.overview(), 'ui-btn ui-shell-btn');
-  const expand = button('▢', t('Open the full window'), () => void bridge.setMode('window'), 'ui-btn ui-shell-btn');
-  const min = button('–', t('Minimize'), () => void bridge.minimize(), 'ui-btn ui-shell-btn');
-  const close = button('✕', t('Close (hides to the tray)'), () => void bridge.close(), 'ui-btn ui-shell-btn');
+  const frame = iconButton('frame', t('Frame the office'), () => world.overview(), 'ui-btn ui-shell-btn');
+  const expand = iconButton('window', t('Open the full window'), () => void bridge.setMode('window'), 'ui-btn ui-shell-btn');
+  const min = iconButton('minimize', t('Minimize'), () => void bridge.minimize(), 'ui-btn ui-shell-btn');
+  const close = iconButton('close', t('Close (hides to the tray)'), () => void bridge.close(), 'ui-btn ui-shell-btn');
   bar.append(title, counts, el('span', 'ui-spacer'), pin, frame, expand, min, close);
   const showState = (s: ShellState) => {
     pin.setAttribute('aria-pressed', String(s.pinned));

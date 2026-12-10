@@ -872,3 +872,62 @@ Branch `phase-1`. One commit per task, each pushed. At the end of the phase ther
   and says so plainly if Node is there but its version can't be read. This failed once in the release pipeline, right after
   installing the app, when Windows was busy scanning the new files.
 
+### v2 (v0.2) — people, the Boss, privacy seams; release documents prepared — 2026-12-09 15:30
+
+Phase 10 was re-sliced on 2026-12-09 and built on the branch `phase-10`. The release is **prepared, not made**: no
+`npm run release`, no tag, no merge to `main`.
+
+- **What was done.**
+  - **People** are the default characters: six human models from the Quaternius packs (three hairstyles per body, one
+    draw call each, about 6 k triangles), skin, hair and shirt from the agent's seed, the Universal Animation Library
+    retargeted onto them. The robot and the capsules are settings.
+  - **The Boss:** a corner office in the reception, a profile in `<dataDir>/profile.json` (`GET`/`PUT /api/profile`),
+    an editor in Settings, a trimmed director, and walk mode on `G`. It is held outside `sim.chars` and never counted;
+    the honesty test runs two simulated hours with and without it and compares every agent every 100 ms
+    ([ADR 0010](docs/adr/0010-boss-actor-and-commands.md)).
+  - **Interaction:** one input router (Esc closes one layer per press), the request card anchored next to the waiting
+    agent, `J`, `L`, `G`, `H`, the HUD chips, ambient mode and the "Reconnecting…" pill
+    ([ADR 0011](docs/adr/0011-interaction-layer.md)).
+  - **Look:** the clay-day and lamplight palettes from one token set, a reserved "needs you" hue, tiered sun shadows
+    (ADR 0009), a procedural kit v2, room plaques and the exterior.
+  - **Privacy seams (P10-25):** every snapshot field has a data class and a test fails when one is added without
+    (`shared/classification.ts`), Settings → Privacy has Hide project names and Reset local data, and ADR 0012 lists
+    what visitors would need and what v0.2 does not build.
+  - **Close (P10-18):** `docs/perf.md` has a v2 section (draw calls and triangles per tier, the golden means, an 8 h
+    soak with the Boss on), the soak checks that the Boss never enters the per-agent state, ADRs 0010 to 0012, CHANGELOG
+    `## 0.2.0`, README, ASSETS.
+- **Decided on the owner's behalf** (the owner said "all recommended" on 2026-12-09 and to carry on without waiting):
+  the plan folded into Phase 10; the free pack spiked first (it passed); the Boss runs on its own with an opt-in walk
+  mode and no WASD; it reacts only to confirmed actions and waiting agents; the card opens next to the agent; clay by
+  day and lamplight by night; cheap visitor seams only; the profile on the server. Smaller calls made along the way:
+  the "needs you" colour moved to magenta-pink `#cf2f8b` (the old orange clashed with the Claude Code badge); walk mode
+  is `G` (`B` stays bubbles); the classification's judgment calls (an id that embeds the account and session is
+  identity, a room banner is content, a tool name is opt-in; see the comments in `shared/classification.ts`); Hide
+  project names also rewrites the project's path inside tooltips and notices, but not titles or activity text; the
+  README's hero shot is the 13:30 golden shot (it has the December holiday decorations because the season follows the
+  calendar).
+- **Needs the owner's eyes.**
+  - The golden shots and the Boss in `npm run demo` (the look is still unjudged), and Settings → Privacy.
+  - The frame rate on a real GPU: `/?stats=1`, and `&robots=1` for the comparison. Every perf number in
+    `docs/perf.md` is from software WebGL, except the soak, which has no rendering in it.
+  - The release itself, when happy: `npm run release -- 0.2.0` (it edits `package.json`, the lockfile and the plugin
+    version), then tag and merge as `docs/releasing.md` says. Change the date in the CHANGELOG heading if it isn't the
+    day of the release.
+  - Still open: blinking and stride matching, the SVG icon set, the sidebar default, post-fx on `high` and the theme
+    refresh (P10-04, P10-10, moved after v0.2).
+
+### v2 verified: team verification and fixes — 2026-12-09 15:40
+
+- A lean team verification (QA with a security and privacy focus, plus a UI/UX review) ran on the whole `phase-10`
+  branch. QA: 1116 tests then, all acceptance criteria AC1 to AC10 pass in the pure model (AC5 and AC6 have no DOM-level
+  test yet), no blockers. UI/UX: three layout defects.
+- Fixed in `b20e9d2` (1134 tests pass): dialogs now sit above the HUD, the Requests panel and the card (and the rest of
+  the page is inert while one is open); the Requests panel no longer runs off-screen under 760 px; the HUD can't be
+  covered by the card, and stays visible in ambient mode; 44 px touch targets for Allow/Deny/×; no low-contrast chip
+  text; the Boss editor shows save errors as alerts and recovers from a failed load; stale request cards say so and
+  lock their buttons while the stream is down; Hide project names hides the git branch too; a data folder that isn't
+  writable no longer gives a 500 on `/api/profile`; profile names reject invisible direction controls; `assets-incoming`
+  ignores stray zips.
+- Left open (small): the 700 px layout proportions, the top bar's usage pills wrapping at 1280 px, a DOM-level test for
+  the card (AC5/AC6), toasts overlapping the Requests panel at ~700 px, and the `.ui-req-who` header button being under
+  44 px on touch.

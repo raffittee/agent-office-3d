@@ -5,10 +5,13 @@ import { DEFAULT_WORLD_OPTIONS } from '../core/options';
 import { Character } from '../core/sim/character';
 import { FURNITURE, FURNITURE_KINDS, TILE } from '../core/vocab';
 import { buildScale, cutKey, farSides, roomBrightness } from './building';
-import { frameBounds, viewAxes, ZOOM_MAX, ZOOM_MIN } from './camera';
+import { cameraKey, frameBounds, viewAxes, ZOOM_MAX, ZOOM_MIN, type CameraRig } from './camera';
 import { furnitureParts, wallItemShape } from './kit';
-import { declutter, labelFor } from './labels';
-import { dirYaw, isSeatedPose, lookColors, poseRig, SEAT_Y, HIP_Y, turnTowards } from './pose';
+import { BOSS_ID } from '../core/boss/ids';
+import { Sim } from '../core/sim/sim';
+import { BOSS_LABEL_PRIORITY, declutter, labelFor } from './labels';
+import { pickCandidates } from './pick';
+import { characterColors, dirYaw, isSeatedPose, lookColors, poseRig, SEAT_Y, HIP_Y, turnTowards, wearsBadge } from './pose';
 import { cappedDpr } from './scene';
 import { TILE_M, UNIT_M } from './units';
 
@@ -70,8 +73,26 @@ describe('units and camera', () => {
   it('caps the device pixel ratio by quality', () => {
     expect(cappedDpr(3, 'medium')).toBe(1.5);
     expect(cappedDpr(3, 'high')).toBe(2);
+    // while the post-processing chain draws, high holds several full-size half-float targets (P10-04)
+    expect(cappedDpr(3, 'high', true)).toBe(1.5);
+    expect(cappedDpr(1, 'high', true)).toBe(1);
     expect(cappedDpr(2, 'low')).toBe(1);
     expect(cappedDpr(0, 'medium')).toBe(1);
+  });
+
+  it('cameraKey: moves, turns and zooms the rig, case-insensitively, and ignores other keys (P10-26)', () => {
+    const calls: string[] = [];
+    const rig = {
+      panBy: (x: number, y: number) => calls.push(`pan ${x} ${y}`),
+      rotate: (s: number) => calls.push(`rotate ${s}`),
+      zoomBy: (f: number) => calls.push(`zoom ${f}`),
+    } as unknown as CameraRig;
+    const h = { overview: () => calls.push('overview'), escape: () => calls.push('escape') };
+    for (const k of ['w', 'W', 'ArrowLeft', 'D', 's', 'Q', 'e', '+', '-', 'F', 'Escape']) expect(cameraKey(rig, k, h)).toBe(true);
+    expect(calls).toEqual(['pan 0 60', 'pan 0 60', 'pan 60 0', 'pan -60 0', 'pan 0 -60', 'rotate 1', 'rotate -1', 'zoom 0.8', 'zoom 1.25', 'overview', 'escape']);
+    calls.length = 0;
+    for (const k of ['x', 'n', 'Enter', 'arrowleft']) expect(cameraKey(rig, k, h)).toBe(false);
+    expect(calls).toEqual([]);
   });
 });
 
@@ -178,6 +199,21 @@ describe('poses', () => {
     expect(lookColors(5, false)).toEqual(lookColors(5, false));
     expect(lookColors(5, false).shirt).not.toBe(lookColors(6, false).shirt);
   });
+
+  it("the Boss wears the owner's outfit and hair colour; agents keep their seed's look (P10-13)", () => {
+    const paint = { outfit: '#5b7f5c', hairColor: '#8e3b22' };
+    const boss = characterColors(BOSS_ID, 9, false, paint);
+    expect(boss).toEqual({ ...lookColors(9, false), shirt: '#5b7f5c', hair: '#8e3b22' });
+    // without a profile yet, the Boss looks like its seed
+    expect(characterColors(BOSS_ID, 9, false, null)).toEqual(lookColors(9, false));
+    // an agent never takes the Boss's colours
+    expect(characterColors('claude-code:default:s1', 9, false, paint)).toEqual(lookColors(9, false));
+  });
+
+  it('every agent wears a provider badge; the Boss does not (it is no provider)', () => {
+    expect(wearsBadge('claude-code:default:s1')).toBe(true);
+    expect(wearsBadge(BOSS_ID)).toBe(false);
+  });
 });
 
 describe('labels', () => {
@@ -223,6 +259,52 @@ describe('labels', () => {
     ]);
     expect([...kept].sort()).toEqual(['apart', 'high']);
   });
+
+  it("the Boss's label never shows an alert and always loses to a waiting agent's", () => {
+    const boss = ch({ id: BOSS_ID, name: 'Boss', kind: 'main', status: 'waiting', waitingFor: 'nothing' });
+    boss.mode = 'wait';
+    for (const zoom of [4, 12, 30]) {
+      for (const selected of [false, true]) {
+        const l = labelFor(boss, T0, { ...opts, bubbles: 'all' }, selected, zoom);
+        expect(l.bubble?.kind).not.toBe('alert');
+        expect(l.priority).toBe(BOSS_LABEL_PRIORITY);
+      }
+    }
+    const waiting = labelFor(ch({ id: 'w', status: 'waiting', waitingFor: 'approve' }), T0, opts, false, 30);
+    expect(BOSS_LABEL_PRIORITY).toBeLessThan(waiting.priority);
+    // overlapping rects: the waiting agent's bubble stays, whatever the order they come in
+    const rect = { x: 0, y: 0, w: 80, h: 40 };
+    const items = [
+      { id: BOSS_ID, rect, priority: labelFor(boss, T0, opts, false, 30).priority },
+      { id: 'w', rect: { ...rect, x: 10 }, priority: waiting.priority },
+    ];
+    expect([...declutter(items)]).toEqual(['w']);
+    expect([...declutter([...items].reverse())]).toEqual(['w']);
+  });
+});
+
+describe('picking', () => {
+  it('only agents can be picked: never the Boss, nor anyone gone, hidden inside or faded out (Review Focus 1)', () => {
+    const sim = new Sim();
+    const ids = ['a', 'b', 'c', 'd'];
+    sim.applySnapshot(
+      {
+        rev: 1,
+        serverTime: T0,
+        rooms: [{ id: '/r', name: 'r', path: '/r', slot: 0, seed: 1, createdAt: T0 }],
+        agents: ids.map((id) => agent({ id, roomId: '/r' })),
+        accounts: [],
+        meta: { demo: true, sources: [], providers: [], startedAt: T0, version: 't' },
+      },
+      T0,
+    );
+    sim.setBoss(true);
+    sim.chars.get('b')!.gone = true;
+    sim.chars.get('c')!.inside = true;
+    sim.chars.get('d')!.alpha = 0.1;
+    expect([...sim.drawables()].some((c) => c.id === BOSS_ID)).toBe(true);
+    expect(pickCandidates(sim).map((c) => c.id)).toEqual(['a']);
+  });
 });
 
 describe('rigged characters', () => {
@@ -263,5 +345,48 @@ describe('rigged characters', () => {
       return base !== 'idle' || l.arms || l.head || l.lean;
     });
     expect(animated.length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe('humans by default (P10-07)', () => {
+  it('who works in the office: a human body from the look, with hair, skin and shirt from the seed; or the robot', async () => {
+    const { appearanceOf } = await import('./rig');
+    const agent = (look: 'f' | 'm', seed = 7) => ({ id: `a${seed}`, info: { look, seed, kind: 'main' } as never });
+    for (let seed = 1; seed <= 40; seed++) {
+      expect(appearanceOf('humans', agent('f', seed), null).model).toMatch(/^human-f-/);
+      expect(appearanceOf('humans', agent('m', seed), null).model).toMatch(/^human-m-/);
+    }
+    expect(appearanceOf('humans', agent('f'), null)).toEqual(appearanceOf('humans', agent('f'), null));
+    expect(appearanceOf('robots', agent('f'), null).model).toBe('robot');
+    // the Boss is a human wearing the owner's look
+    const boss = { body: 'm' as const, skin: 1, hair: 1, hairColor: '#1d1b1a', outfit: '#2f4f6f', accessory: 0 };
+    expect(appearanceOf('humans', { id: BOSS_ID, info: { look: 'm', seed: 3, kind: 'main' } as never }, boss)).toMatchObject({ model: 'human-m-buzzed', hair: '#1d1b1a', outfit: '#2f4f6f' });
+    expect(appearanceOf('robots', { id: BOSS_ID, info: { look: 'm', seed: 3, kind: 'main' } as never }, boss).outfit).toBe('#2f4f6f');
+  });
+
+  it('migrates the saved Characters setting: rigged was the only rigged choice, so it becomes the new default', async () => {
+    const { migrateCharacters } = await import('../core/options');
+    expect(migrateCharacters('rigged')).toBe('humans');
+    expect(migrateCharacters('capsule')).toBe('capsules');
+    for (const v of ['humans', 'robots', 'capsules'] as const) expect(migrateCharacters(v)).toBe(v);
+    expect(migrateCharacters(undefined)).toBe('humans');
+    expect(migrateCharacters(42)).toBe('humans');
+  });
+
+  it('arm layers: the robot keeps the pose rig as it is; a tuned model lifts less at the desk and bends the elbow', async () => {
+    const { armLift } = await import('./rig');
+    const { DEFAULT_ARMS } = await import('../../../shared/character-profile');
+    const D = Math.PI / 180;
+    const tuned = { typeLift: 0.4, raiseLift: 0.9, elbow: 0.5, raiseElbow: -1 };
+    // the robot's (the defaults): unchanged, seated or not, and no elbow
+    expect(armLift(68 * D, true, DEFAULT_ARMS)).toEqual({ upper: 68 * D, elbow: 0 });
+    // seated at the desk: scaled, with the full elbow bend at the typing pitch and less below it
+    expect(armLift(68 * D, true, tuned).upper).toBeCloseTo(68 * D * 0.4);
+    expect(armLift(68 * D, true, tuned).elbow).toBeCloseTo(0.5);
+    expect(armLift(34 * D, true, tuned).elbow).toBeCloseTo(0.25);
+    // a raised hand: raiseLift, and the forearm straightened
+    expect(armLift(170 * D, true, tuned)).toEqual({ upper: 170 * D * 0.9, elbow: -1 });
+    // standing: the idle clip hangs the arms for every model, so the pose rig applies as it is
+    expect(armLift(68 * D, false, tuned)).toEqual({ upper: 68 * D, elbow: 0 });
   });
 });

@@ -10,8 +10,9 @@ const DIR_YAW: Record<string, number> = { down: 0, right: 90, up: 180, left: -90
 export function modelYaw(kind: FurnitureKind, variant: string | undefined, extra = 0): number {
   let yaw = 0;
   switch (kind) {
-    // the person sits south of a desk, north of a desk_back
+    // the person sits south of a desk, north of a desk_back (and of the boss desk)
     case 'desk_back':
+    case 'boss_desk':
     case 'office_chair':
       yaw = 180;
       break;

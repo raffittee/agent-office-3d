@@ -26,6 +26,32 @@ describe('theme packs', () => {
   });
 });
 
+describe('the reserved "needs you" hue (P10-02)', () => {
+  it('theme:check rejects a palette or room accent within ΔE 12 of the alert hue', async () => {
+    const { mkdtempSync, rmSync, cpSync, readFileSync: read, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const { tmpdir } = await import('node:os');
+    const { checkPack } = await import('../scripts/themes/check');
+    const { ALERT_HUE } = await import('../client/src/ui/tokens');
+    const root = mkdtempSync(join(tmpdir(), 'themes-'));
+    try {
+      const dir = join(root, 'cabin');
+      cpSync('themes/cabin', dir, { recursive: true });
+      expect(checkPack(dir).problems).toEqual([]);
+      const pack = JSON.parse(read(join(dir, 'theme.json'), 'utf8'));
+      pack.palette.accent = ALERT_HUE;
+      pack.roomVariants[1].accent = '#d4358f';
+      writeFileSync(join(dir, 'theme.json'), JSON.stringify(pack));
+      const problems = checkPack(dir).problems;
+      expect(problems.some((p) => p.startsWith('palette.accent') && /needs you/.test(p))).toBe(true);
+      expect(problems.some((p) => p.startsWith('roomVariants[1].accent') && /needs you/.test(p))).toBe(true);
+      expect(problems).toHaveLength(2);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('theme:new', () => {
   it('scaffolds a valid pack, from the starter or from another theme, and refuses bad ids and existing folders', async () => {
     const { mkdtempSync, rmSync, cpSync, readFileSync: read } = await import('node:fs');

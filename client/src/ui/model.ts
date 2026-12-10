@@ -1,13 +1,16 @@
 // Pure helpers for the panels: counters, the sidebar's rooms → agents tree with search and provider filter, time
 // formatting and status labels. Tested without a DOM.
 import { t } from '../../../shared/i18n';
+import { displayRoomName, displayRoomPath } from '../core/display-names';
 import type { AgentInfo, AgentStatus, OfficeSnapshot, ProviderId, ProviderMeta, RoomInfo } from '../../../shared/protocol';
+import { ALERT_HUE } from './tokens';
 
 export const STATUS_ORDER: readonly AgentStatus[] = ['waiting', 'working', 'shell', 'idle', 'done', 'offline'];
 
 export const STATUS_COLORS: Record<AgentStatus, string> = {
   working: '#2e9d4f',
-  waiting: '#e0861f',
+  // the reserved "needs you" hue (tokens.ts): nothing else in the office uses it
+  waiting: ALERT_HUE,
   idle: '#5b7fa6',
   shell: '#8a63c9',
   done: '#3aa6a0',
@@ -31,6 +34,26 @@ export function statusLabel(s: AgentStatus): string {
   }
 }
 
+/** The one-line summary of what an agent is doing (sidebar row, hover tip, details "Now"). */
+export interface AgentLine {
+  text: string;
+  /** The server's activity icon (content from the tool table, not UI chrome); absent for "needs you" and plain statuses. */
+  glyph?: string;
+  /** Somebody is waiting on the owner: the line wears the hand icon and the reserved hue. */
+  waiting: boolean;
+}
+
+export function agentLine(a: Pick<AgentInfo, 'status' | 'waitingFor' | 'activity'>): AgentLine {
+  if (a.status === 'waiting') return { text: a.waitingFor ?? t('needs you'), waiting: true };
+  if (a.activity) return { text: a.activity.text, glyph: a.activity.icon, waiting: false };
+  return { text: statusLabel(a.status), waiting: false };
+}
+
+/** The line as plain text (for aria-labels and change detection). */
+export function agentLineText(l: AgentLine): string {
+  return l.glyph ? `${l.glyph} ${l.text}` : l.text;
+}
+
 /** Agents per status (offline ones aren't counted). */
 export function countByStatus(agents: readonly AgentInfo[]): Record<AgentStatus, number> {
   const out: Record<AgentStatus, number> = { working: 0, waiting: 0, idle: 0, shell: 0, done: 0, offline: 0 };
@@ -43,6 +66,8 @@ export interface SidebarFilter {
   query: string;
   /** Providers to show; empty = all. */
   providers: ReadonlySet<ProviderId>;
+  /** "Hide project names": a room is found by the name drawn for it ("Room 2"), never by its real name or path. */
+  hideProjectNames?: boolean;
 }
 
 export interface TreeAgent {
@@ -80,7 +105,7 @@ export function sidebarTree(snap: OfficeSnapshot, f: SidebarFilter): TreeRoom[] 
   const byName = (x: AgentInfo, y: AgentInfo) => x.name.localeCompare(y.name);
   const out: TreeRoom[] = [];
   for (const room of [...snap.rooms].sort((a, b) => a.slot - b.slot)) {
-    const roomHit = !q || matches(room.name, q) || matches(room.path, q);
+    const roomHit = !q || matches(displayRoomName(room, !!f.hideProjectNames), q) || matches(displayRoomPath(room.path, !!f.hideProjectNames), q);
     const agentHit = (a: AgentInfo) => !q || roomHit || matches(a.name, q) || matches(a.title, q) || matches(a.role, q) || matches(a.activity?.text, q);
     const agents: TreeAgent[] = [];
     const walk = (a: AgentInfo, depth: number) => {

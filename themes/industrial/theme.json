@@ -6,22 +6,22 @@
   "description": "A converted factory hall: exposed brick, concrete floors, steel beams, ducts, Edison bulbs and factory windows, with metal-and-wood furniture and pallet tables.",
   "author": "Agent Office contributors",
   "license": "CC0-1.0",
-  "thumbnail": "thumb.png",
+  "thumbnail": "thumb.webp",
   "layout": { "template": "loft", "wallHeight": 3.6 },
-  "palette": { "base": "#2b2b2b", "accent": "#d97a2b", "background": "#2a2826" },
+  "palette": { "base": "#4a4743", "accent": "#d97a2b", "background": "#b9b3a8" },
   "materials": {
-    "floor": { "preset": "concrete", "color": "#9a9993", "roughness": 0.9 },
-    "corridorFloor": { "preset": "concrete", "color": "#7e7d79" },
-    "coreFloor": { "preset": "concrete", "color": "#85837e" },
-    "loungeFloor": { "preset": "wood", "color": "#8a6446" },
-    "restroomFloor": { "preset": "tile", "color": "#b9b6ae" },
-    "wall": { "preset": "brick", "color": "#a8634a" },
-    "exteriorWall": { "preset": "brick", "color": "#9a5a44" },
-    "trim": { "color": "#3a3836" },
-    "ground": { "color": "#4a4744" }
+    "floor": { "preset": "concrete", "color": "#d8d5cc", "roughness": 0.9 },
+    "corridorFloor": { "preset": "concrete", "color": "#c9c6bd" },
+    "coreFloor": { "preset": "concrete", "color": "#d0cdc4" },
+    "loungeFloor": { "preset": "wood", "color": "#d6b690" },
+    "restroomFloor": { "preset": "tile", "color": "#e4e1d8" },
+    "wall": { "preset": "brick", "color": "#dbb7a3" },
+    "exteriorWall": { "preset": "brick", "color": "#cfa994" },
+    "trim": { "color": "#9d988f" },
+    "ground": { "color": "#b4aea3" }
   },
-  "lighting": { "ambient": "#ffe9d0", "ground": "#8a7a68", "ambientIntensity": 2.1, "sun": { "color": "#ffe2b8", "intensity": 1.3 }, "practicals": "edison-bulbs" },
-  "kit": { "frame": "#2b2d30", "top": "#a77b4f", "body": "#6b6f75", "seat": "#5a3e2b" },
+  "lighting": { "ambient": "#fff1e0", "ground": "#a89a88", "ambientIntensity": 2.2, "sun": { "color": "#ffead0", "intensity": 1.35 }, "practicals": "edison-bulbs" },
+  "kit": { "frame": "#7b7f86", "top": "#d4a878", "body": "#d6d9dd", "seat": "#a98160" },
   "furniture": {
     "desk": { "procedural": "trestle" },
     "desk_back": { "procedural": "trestle" },
@@ -30,22 +30,22 @@
     "coffee_table": { "procedural": "pallet" },
     "bookshelf": { "procedural": "pipe-shelf" },
     "binder_shelf": { "procedural": "pipe-shelf" },
-    "sofa": { "colors": { "seat": "#7a4a2e", "body": "#6a3f27" } },
-    "armchair": { "colors": { "seat": "#7a4a2e" } },
-    "filing_cabinet": { "colors": { "body": "#5d6670" } }
+    "sofa": { "colors": { "seat": "#b57a52", "body": "#a2683f" } },
+    "armchair": { "colors": { "seat": "#b57a52" } },
+    "filing_cabinet": { "colors": { "body": "#a9b2bb" } }
   },
   "decor": [
-    { "kind": "pipes", "on": "everywhere", "density": 0.6 },
-    { "kind": "beams", "on": "everywhere", "density": 0.5 },
+    { "kind": "pipes", "on": "everywhere", "density": 0.6, "color": "#8e8a84" },
+    { "kind": "beams", "on": "everywhere", "density": 0.5, "color": "#7d7972" },
     { "kind": "factory_windows", "on": "everywhere", "density": 0.7 },
     { "kind": "pendant_bulbs", "on": "rooms", "density": 1 }
   ],
   "roomVariants": [
-    { "accent": "#d97a2b", "carpet": "#6e5a4a", "chair": "#5a3e2b" },
-    { "accent": "#3f8f8a", "carpet": "#4f5f5c", "chair": "#2f3a3a" },
-    { "accent": "#c9a227", "carpet": "#6b6248", "chair": "#4a3a22" },
-    { "accent": "#b5473a", "carpet": "#5e4744", "chair": "#3b2a26" },
-    { "accent": "#6c7fa3", "carpet": "#4d5566", "chair": "#2e3442" }
+    { "accent": "#d97a2b", "carpet": "#c9b09c", "chair": "#c08a5c" },
+    { "accent": "#3f8f8a", "carpet": "#a8c4bf", "chair": "#78aaa4" },
+    { "accent": "#c9a227", "carpet": "#d0c49c", "chair": "#c9ad4a" },
+    { "accent": "#b5473a", "carpet": "#cba7a0", "chair": "#c76d5f" },
+    { "accent": "#6c7fa3", "carpet": "#abb6cc", "chair": "#8fa4c9" }
   ],
   "postfx": { "bloom": 0.25, "ao": true }
 }

@@ -1,10 +1,13 @@
 // Placeholder characters (P2-07): procedural "capsule people", all drawn with a handful of InstancedMeshes (legs,
 // torso, head, hair, arms, provider badge, held item, blob shadow), so 30 agents cost ~8 draw calls. Body and hair
-// colors come from the agent's seed; the badge from its provider. Reads the sim's characters; never writes them.
+// colors come from the agent's seed; the badge from its provider. The Boss wears the owner's outfit and hair colour and
+// no badge (P10-13). Reads the sim's characters; never writes them.
 import * as THREE from 'three';
 import type { Character } from '../core/sim/character';
 import type { HeldItem } from '../core/vocab';
-import { dirYaw, HIP_Y, lookColors, poseRig, turnTowards } from './pose';
+import { BOSS_ID } from '../core/boss/ids';
+import { characterColors, dirYaw, HIP_Y, lookColors, poseRig, turnTowards, wearsBadge, type BossPaint } from './pose';
+import { addRim, type RimUniform } from './rim';
 import { mx, mz } from './units';
 
 const HELD_COLORS: Partial<Record<HeldItem, string>> = {
@@ -62,9 +65,30 @@ export class CharacterView {
   private readonly shadowMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.18, depthWrite: false });
   /** Provider badge colors (from the snapshot's meta.providers). */
   providerColors = new Map<string, string>();
+  /** The owner's colours for the Boss (null until the profile loads). */
+  private bossPaint: BossPaint | null = null;
+
+  /** The Boss's outfit and hair colour changed: its slot is rebuilt (and repainted) on the next sync. */
+  setBossLook(paint: BossPaint | null): void {
+    this.bossPaint = paint;
+    this.slots.delete(BOSS_ID);
+  }
+
+  /** Day and night (P10-19): brightness gain on every capsule person. */
+  setGain(gain: number): void {
+    this.mat.color.setScalar(gain);
+  }
+
+  /** Night rim light (P10-19): the same fresnel outline glow the rigged characters get (rim.ts), so they match. */
+  set rim(v: number) {
+    this.rimUniform.value = v;
+  }
+
+  private readonly rimUniform: RimUniform = { value: 0 };
 
   constructor() {
     this.root.name = 'characters';
+    addRim(this.mat, this.rimUniform);
     this.ensure(32);
   }
 
@@ -128,7 +152,7 @@ export class CharacterView {
       this.order = list.map((c) => c.id);
       list.forEach((c, index) => {
         const old = prev.get(c.id);
-        const slot: Slot = { index, yaw: old?.yaw ?? dirYaw(c.dir), look: old?.look ?? lookColors(c.info.seed, c.info.kind === 'sub'), provider: c.info.provider };
+        const slot: Slot = { index, yaw: old?.yaw ?? dirYaw(c.dir), look: old?.look ?? characterColors(c.id, c.info.seed, c.info.kind === 'sub', this.bossPaint), provider: c.info.provider };
         this.slots.set(c.id, slot);
         this.paint(c.id, slot);
       });
@@ -167,7 +191,8 @@ export class CharacterView {
       const headM = new THREE.Matrix4().copy(lean).multiply(new THREE.Matrix4().makeTranslation(0, 0.74, 0)).multiply(new THREE.Matrix4().makeRotationX(rig.head));
       at(p.head, 0, headM);
       at(p.hair, 0, headM);
-      at(p.badge, 0, tmpL.copy(lean).multiply(new THREE.Matrix4().makeTranslation(0.07, 0.45, 0.17)));
+      if (wearsBadge(c.id)) at(p.badge, 0, tmpL.copy(lean).multiply(new THREE.Matrix4().makeTranslation(0.07, 0.45, 0.17)));
+      else p.badge.mesh.setMatrixAt(i, ZERO);
       for (const [k, side, a] of [
         [0, -1, rig.armL],
         [1, 1, rig.armR],

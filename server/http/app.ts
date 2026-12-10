@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { ProviderMeta, SourceInfo } from '../../shared/protocol';
 import type { Office } from '../../shared/model/office';
+import { PROFILE_MAX_BYTES, validateProfile, type Profile } from '../../shared/profile';
 import { isJsonContentType, isLoopbackHost } from './guard';
 import type { Hub } from './sse';
 
@@ -21,6 +22,11 @@ export interface ApiDeps {
    * on; each request must also come with a loopback Host (local-only, whatever names are allow-listed).
    */
   actions?: Record<string, (req: IncomingMessage, res: ServerResponse, path: string) => void>;
+  /**
+   * The owner's profile (P10-13, server/profile.ts): GET/PUT /api/profile. A plain route, not an action, so it works
+   * without the interactive features; the edge guard still checks Host, Origin and Content-Type.
+   */
+  profile?: { read(): { profile: Profile; repaired: boolean }; write(p: Profile): void };
 }
 
 /** Path prefixes of the session-touching routes: answered 403 while the interactive features are off. */
@@ -143,6 +149,10 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
       }
       return true;
     }
+    if (path === '/api/profile' && deps.profile) {
+      handleProfile(req, res, deps.profile, methodNotAllowed);
+      return true;
+    }
     if (path.startsWith('/api/agents/')) {
       if (!readOnly(req, res)) return true;
       let id: string;
@@ -161,4 +171,31 @@ export function createApiHandler(deps: ApiDeps): (req: IncomingMessage, res: Ser
     sendJson(res, 404, { error: 'unknown route' });
     return true;
   };
+}
+
+/**
+ * GET → `{ profile, repaired }`; PUT (JSON, ≤ 4 KB) → `{ profile }`. The client never sets `ownerId`: the stored one
+ * replaces whatever the body carries (or omits) before validation.
+ */
+function handleProfile(req: IncomingMessage, res: ServerResponse, store: NonNullable<ApiDeps['profile']>, methodNotAllowed: (res: ServerResponse, allow: string) => void): void {
+  if (req.method === 'GET' || req.method === 'HEAD') return void sendJson(res, 200, store.read());
+  if (req.method !== 'PUT') {
+    req.resume();
+    return methodNotAllowed(res, 'GET, HEAD, PUT');
+  }
+  readJson(req, PROFILE_MAX_BYTES)
+    .then((body) => {
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new HttpError(400, 'profile must be an object');
+      const checked = validateProfile({ ...body, ownerId: store.read().profile.ownerId });
+      if (!checked.ok) throw new HttpError(400, checked.error);
+      try {
+        store.write(checked.value);
+      } catch (e) {
+        // read-only data folder, a file in the way, no permission: say so instead of a bare 500
+        if (e instanceof Error && e.name === 'DataFolderError') throw new HttpError(503, "the data folder isn't writable");
+        throw e;
+      }
+      sendJson(res, 200, { profile: checked.value });
+    })
+    .catch((err: unknown) => sendError(res, err));
 }

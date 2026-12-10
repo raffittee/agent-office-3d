@@ -1,0 +1,48 @@
+{
+  "file": "human-m-parted.glb",
+  "asset": "ubc-male",
+  "height": 1.82,
+  "scale": 0.8518,
+  "seat": {
+    "back": 0.285,
+    "up": 0.04
+  },
+  "clips": {
+    "idle": "Idle_Loop",
+    "walk": "Walk_Loop",
+    "run": "Jog_Fwd_Loop",
+    "sit": "Sitting_Idle_Loop",
+    "yes": "Idle_Talking_Loop",
+    "dance": "Dance_Loop",
+    "walkSpeed": 0.95,
+    "runSpeed": 5
+  },
+  "bones": {
+    "hips": "pelvis",
+    "spine": "spine_01",
+    "chest": "spine_03",
+    "neck": "neck_01",
+    "head": "Head",
+    "upperArmL": "upperarm_l",
+    "lowerArmL": "lowerarm_l",
+    "handL": "hand_l",
+    "upperArmR": "upperarm_r",
+    "lowerArmR": "lowerarm_r",
+    "handR": "hand_r",
+    "upperLegL": "thigh_l",
+    "lowerLegL": "calf_l",
+    "upperLegR": "thigh_r",
+    "lowerLegR": "calf_r"
+  },
+  "tintSlots": [
+    "top",
+    "skin",
+    "hair"
+  ],
+  "arms": {
+    "typeLift": 0.35,
+    "raiseLift": 1,
+    "elbow": 0.5,
+    "raiseElbow": -1
+  }
+}

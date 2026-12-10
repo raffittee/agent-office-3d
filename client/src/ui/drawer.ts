@@ -2,12 +2,14 @@
 // provider; or the selected room's agents.
 import { t } from '../../../shared/i18n';
 import type { Activity, AgentInfo, OfficeSnapshot } from '../../../shared/protocol';
+import { displayRoomName, displayRoomPath, displayRoomText } from '../core/display-names';
 import type { OfficeStore } from '../net/store';
 import type { Selection, WorldApi } from '../render3d/world';
 import { createCompose } from './compose';
 import { openConversation } from './conversation';
-import { badge, button, el } from './dom';
-import { ago, compact, providerMeta, STATUS_COLORS, statusLabel } from './model';
+import { badge, button, el, iconButton, iconLabelButton, iconText, lineNodes } from './dom';
+import { icon } from './icons';
+import { ago, agentLine, compact, providerMeta, STATUS_COLORS, statusLabel } from './model';
 
 export interface Drawer {
   el: HTMLElement;
@@ -20,8 +22,8 @@ function section(title: string): HTMLElement {
 
 function agentRow(a: AgentInfo, onClick: () => void): HTMLLIElement {
   const li = el('li', 'link');
-  const dot = el('span', '', '●');
-  dot.style.color = STATUS_COLORS[a.status];
+  const dot = el('i', 'dot');
+  dot.style.background = STATUS_COLORS[a.status];
   li.append(dot, el('span', '', `${a.name} · ${a.role}`), el('time', '', statusLabel(a.status)));
   li.addEventListener('click', onClick);
   return li;
@@ -52,32 +54,37 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     // the read-only conversation (P7-05), live while open
     if (snap.meta.interactive && meta.capabilities?.transcript) {
       const host = root.parentElement ?? document.body;
-      parts.push(button(t('💬 Conversation'), t('Read this agent’s conversation (read-only)'), () => dialog(() => openConversation(host, `${a.name} · ${meta.label}`, `/api/conversation/${encodeURIComponent(a.id)}`, true)), 'ui-btn ui-conv-btn'));
+      parts.push(iconLabelButton('chat', t('Conversation'), t('Read this agent’s conversation (read-only)'), () => dialog(() => openConversation(host, `${a.name} · ${meta.label}`, `/api/conversation/${encodeURIComponent(a.id)}`, true)), 'ui-btn ui-conv-btn'));
     }
     const room = store.room(a.roomId);
+    const hide = world.getOptions().hideProjectNames;
+    // tooltips carry full commands and file paths: the project's path and name in them are hidden too
+    const shown = (text: string) => displayRoomText(text, room, hide);
     if (room) {
       const r = el('div', 'meta');
-      const link = el('a', '', `📁 ${room.name}`);
+      const link = el('a');
+      link.append(icon('folder'), displayRoomName(room, hide));
       link.href = '#';
       link.addEventListener('click', (e) => {
         e.preventDefault();
         world.select({ type: 'room', id: room.id }, { focus: true });
       });
       r.append(link);
-      if (a.gitBranch) r.append(el('span', '', `⎇ ${a.gitBranch}`));
+      // a branch name often carries the project or ticket name: hidden with the project names
+      if (a.gitBranch && !hide) r.append(iconText('branch', a.gitBranch));
       parts.push(r);
     }
 
     parts.push(section(t('Now')));
     const now$ = el('div', `now${a.status === 'waiting' ? ' alert' : ''}`);
-    now$.textContent = a.status === 'waiting' ? `✋ ${a.waitingFor ?? t('needs you')}` : a.activity ? `${a.activity.icon} ${a.activity.text}` : statusLabel(a.status);
-    if (a.activity?.detail && a.status !== 'waiting') now$.title = a.activity.detail;
+    now$.replaceChildren(...lineNodes(agentLine(a)));
+    if (a.activity?.detail && a.status !== 'waiting') now$.title = shown(a.activity.detail);
     parts.push(now$);
     if (a.jobs?.length) {
       const ul = el('ul');
       for (const j of a.jobs) {
         const li = el('li');
-        li.append(el('span', '', `⏳ ${j.label}`), el('time', '', ago(now - j.startedAt)));
+        li.append(iconText('hourglass', j.label, ''), el('time', '', ago(now - j.startedAt)));
         ul.append(li);
       }
       parts.push(ul);
@@ -87,8 +94,10 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
       parts.push(section(t('Tasks')));
       const ul = el('ul');
       for (const task of a.tasks) {
-        const icon = task.status === 'completed' ? '☑' : task.status === 'in_progress' ? '▶' : '☐';
-        ul.append(el('li', '', `${icon} ${task.status === 'in_progress' && task.activeForm ? task.activeForm : task.title}`));
+        const mark = task.status === 'completed' ? 'task-done' : task.status === 'in_progress' ? 'task-active' : 'task-todo';
+        const li = el('li');
+        li.append(icon(mark), task.status === 'in_progress' && task.activeForm ? task.activeForm : task.title);
+        ul.append(li);
       }
       parts.push(ul);
     }
@@ -122,7 +131,7 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     const items = history?.id === a.id ? history.items : a.recent;
     for (const act of [...items].reverse().slice(0, 60)) {
       const li = el('li', act.error ? 'err' : '');
-      li.title = act.detail ?? '';
+      li.title = shown(act.detail ?? '');
       li.append(el('span', '', act.icon), el('span', '', act.text), el('time', '', ago(now - act.at)));
       ul.append(li);
     }
@@ -149,7 +158,10 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     const room = store.room(id);
     if (!room) return null;
     const agents = snap.agents.filter((a) => a.roomId === id && a.status !== 'offline');
-    const parts: HTMLElement[] = [el('h2', '', room.name), el('div', 'meta', room.path), section(t('Agents'))];
+    const hide = world.getOptions().hideProjectNames;
+    const parts: HTMLElement[] = [el('h2', '', displayRoomName(room, hide)), section(t('Agents'))];
+    // the path line is left out while project names are hidden
+    if (!hide) parts.splice(1, 0, el('div', 'meta', displayRoomPath(room.path, hide)));
     const ul = el('ul');
     for (const a of agents) ul.append(agentRow(a, () => world.select({ type: 'agent', id: a.id }, { focus: true })));
     if (!agents.length) ul.append(el('li', '', t('Nobody here right now.')));
@@ -169,7 +181,7 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
     root.hidden = !parts;
     compose.update(sel?.type === 'agent' && parts ? (store.agent(sel.id) ?? null) : null);
     if (!parts) return;
-    const close = button('✕', t('Close (Esc)'), () => world.select(null), 'ui-btn close');
+    const close = iconButton('close', t('Close (Esc)'), () => world.select(null), 'ui-btn close');
     content.replaceChildren(close, ...parts);
   };
   let timer = 0;
@@ -183,6 +195,9 @@ export function createDrawer(store: OfficeStore, world: WorldApi, dialog: (open:
   store.on('snapshot', () => {
     receivedAt = Date.now();
     if (!root.hidden) schedule();
+  });
+  world.onOptions((o) => {
+    if (o.hideProjectNames !== undefined) render();
   });
   world.onSelect(() => {
     history = null;

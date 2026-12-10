@@ -1,5 +1,6 @@
 // Procedural animation for the placeholder "capsule people" (P2-07): a pose, its time and a seed → joint angles.
 // Pure (no three), so it's tested; characters.ts turns the rig into instance matrices.
+import { BOSS_ID } from '../core/boss/ids';
 import type { Dir, HeldItem, Pose } from '../core/vocab';
 
 /** Joint angles in radians; pitch > 0 swings a limb forward (towards the face), roll > 0 lifts it sideways. */
@@ -169,4 +170,24 @@ export function lookColors(seed: number, sub: boolean): { skin: string; hair: st
     shirt: `hsl(${hue}, ${sub ? 45 : 55}%, ${sub ? 62 : 52}%)`,
     pants: `hsl(${(hue + 200) % 360}, 18%, ${28 + Math.floor(u(4) * 14)}%)`,
   };
+}
+
+/** The owner's colours for the Boss (from the profile's look, P10-13). */
+export interface BossPaint {
+  outfit: string;
+  hairColor: string;
+}
+
+/**
+ * A character's colours: its seed's look, except that the Boss wears the owner's outfit (the shirt: the capsule torso and
+ * arms, the rig's tint slot) and hair colour (the capsule hair; the rigged models have no tintable hair yet).
+ */
+export function characterColors(id: string, seed: number, sub: boolean, boss: BossPaint | null): ReturnType<typeof lookColors> {
+  const look = lookColors(seed, sub);
+  return id === BOSS_ID && boss ? { ...look, shirt: boss.outfit, hair: boss.hairColor } : look;
+}
+
+/** Agents wear their provider's badge on the chest; the Boss is no provider's and wears none. */
+export function wearsBadge(id: string): boolean {
+  return id !== BOSS_ID;
 }

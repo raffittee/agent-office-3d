@@ -35,3 +35,12 @@ nobody could open would break the "never guess a format" rule.
   3,237 triangles, 159 KB).
 - The user's machine can reach the ADR 0004 sources. Pinning the Universal Animation Library's SHA-256 happens on
   first fetch there.
+
+## Update (v2, 2026-12-09)
+
+**Superseded in part by [ADR 0008](0008-human-characters.md).** The human pack was built in P10-01, and people are now
+the default characters (P10-07 to P10-09). RobotExpressive is no longer the default: it is Settings -> Characters ->
+Robots, or `?robots=1`, with the simple capsule shapes as the third choice. What this ADR decided about the rig still
+holds and is what made the swap cheap: the model-agnostic rig profile (`client/public/assets/characters/*.json`: bone
+names, clips, seat offset and arm layers per model), one draw call per character, and the pipeline's handling of
+rigid-part and skinned models. The humans reuse it unchanged.

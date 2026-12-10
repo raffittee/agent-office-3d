@@ -39,3 +39,14 @@ page, so both can run unchanged inside Chromium plus Node. Windows comes first.
 - The installer is about 80-100 MB (Chromium). Windows SmartScreen warns about an unknown publisher until the app is
   signed.
 - Electron's bundled Node must be 22.12 or newer; the exact Electron version is pinned and checked in the smoke test.
+
+## Update (v2, 2026-12-09)
+
+**The widget stays a status view.** v2 adds the Boss, a walk mode, a HUD and an anchored request card to the office
+page, and none of it goes into the widget. The widget is still one slim bar (how many agents need you or work, plus its
+buttons), and the Boss is never in its counts: the Boss is a client-only actor outside the agent list
+([ADR 0010](0010-boss-actor-and-commands.md)). The full window shows the whole v2 office, `Settings` included (the
+Privacy section and "Reset local data" clear the window's own saved settings; the app's server data and
+`profile.json` stay). The widget keeps drawing at the `low` render tier. The desktop app's system idle time as a
+"the owner is away" signal for the Boss is still deferred: until then the page's own visibility and input decide
+([ADR 0010](0010-boss-actor-and-commands.md)). The installer is still unsigned.

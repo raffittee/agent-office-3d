@@ -24,6 +24,8 @@ The plan, phase by phase. [CLAUDE.md](CLAUDE.md) has the design, contracts and r
 | 6. Life & atmosphere | Social life, day/night, effects, sounds, notifications | The office feels alive (subjective review) |
 | 7. Interact | Approve, answer, message, read-only conversation view | Local-only actions work, with tests |
 | 8. Release | Security, accessibility, docs, packaging | v0.1.0 tagged |
+| 9. Distribution | Release pipeline, Windows desktop app and widget | Installer built, tested and published by the pipeline |
+| 10. Look & the Boss | Lighting, day/night, reflective windows, furniture, rooms, human agents, UI polish, and the Boss (you) | Humans by default, the Boss reacts to your work, day and night easy to read, budget met at `medium` |
 
 **Dependencies:**
 
@@ -31,6 +33,7 @@ The plan, phase by phase. [CLAUDE.md](CLAUDE.md) has the design, contracts and r
 - Phase 3 can start once P2-07 is done, and runs alongside Phase 4.
 - Phase 5 can start once Phase 1 is done.
 - Phases 6 and 7 need Phase 2.
+- In Phase 10, the human character tasks (P10-07..09) need the P10-01 spike; the rest can start right away.
 
 ---
 
@@ -688,14 +691,274 @@ real agent folders.
 
 ---
 
+## Phase 10: Look & feel, human agents, the Boss
+
+Planned in [docs/plans/graphics-and-boss.md](docs/plans/graphics-and-boss.md). **Re-sliced on 2026-12-09 for v2
+(v0.2)** by [the v2 overview](docs/overview/2026-12-09-virtual-world-v2-overview.md) and
+[design](docs/superpowers/specs/2026-12-09-virtual-world-v2-design.md): the design wins where they differ. Slice order:
+P10-21 → P10-01 ∥ P10-22/23 → P10-02 → P10-07..09 ∥ P10-12/13 → P10-24 → P10-26/17 → P10-14..16 → P10-11 → P10-25/18. Moved after
+v0.2: P10-04, P10-10. Progress log: [docs/progress/v2-progress.md](docs/progress/v2-progress.md).
+
+**Status (2026-12-09):** every v0.2 slice is built and tested; the v0.2.0 release documents are prepared (CHANGELOG,
+README, ADRs 0010 to 0012, `docs/perf.md`). **Not done, on purpose:** `npm run release -- 0.2.0`, the `v0.2.0` tag and
+the merge to `main`, which wait for the owner's review of the look. **Needs the owner:** the golden shots and the Boss
+in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other items in
+[the progress log](docs/progress/v2-progress.md).
+
+**Moved after v0.2:** P10-04 (post-fx on `high`; built on branch `feat/p10-04-postfx`, ticked below, waiting for the owner's look and frame rates on a real GPU) and P10-10 (theme refresh).
+
+- [x] **P10-01 Spike: the human pack** (M) — Universal Base Characters + Universal Animation Library: bones, clips,
+  triangles, 30 in the renderer; `docs/spikes/humans.md`, ADR 0008 (supersedes ADR 0005). Needs the download.
+  Done: **pass at 6k** (155 draw calls at 30 sessions, 1.85× the robot's triangles per character); `scripts/assets/`
+  gained `decodePng`, a palette-region bake, hair-on-`Head` merge, UAL→UBC retargeting and `decimate`; `human-m`/`human-f`
+  committed, shown with `?humans=1`; [ADR 0008](docs/adr/0008-human-characters.md). Seat offset, arm layers and scale
+  go to P10-07/08; fps on a real GPU is the owner's.
+- [ ] **P10-02 Art direction** (S) — `docs/art-direction.md`, golden shots (`npm run shot -- --golden`).
+  Round 1 shipped; waiting for the owner's review. The tokens are in `client/src/ui/tokens.ts`: clay day and lamplight
+  night, with the reserved "needs you" hue `#cf2f8b`. `theme:check` enforces ΔE ≥ 12. Shots:
+  `docs/progress/shots/p10-02-round1-*`.
+- [x] **P10-03 Renderer and lighting** (M) — done: neutral tone mapping with an exposure per hour, `low`/`medium`/`high`
+  tiers with tiered sun shadows (`render3d/scene.ts`), a sky gradient and environment map (`render3d/sky.ts`),
+  [ADR 0009](docs/adr/0009-rendering-tiers-and-light.md). Standard-lite materials moved to P10-05: Lambert stays until
+  the kit has bevels and baked AO.
+  Partly done: Neutral tone mapping with exposure from the day/night levels, sun shadows by tier (off on low, 2048 px
+  every 2nd frame on medium, 4096 px every frame on high; `scene.ts`), the sky gradient and the sky environment map
+  (`sky.ts`). Still open: the Standard-lite materials (the building is still Lambert) and ADR 0009.
+- [x] **P10-04 Post-fx on high** (M) — done: GTAO (from the scene's own depth), bloom and SMAA on `high`, honoring the theme's `postfx`; pure plan in `core/postfx.ts`, chain in `render3d/postfx.ts`, loaded on demand; ADR 0009 update.
+- [x] **P10-05 Kit v2** (L) — done (procedural): furniture drawn with chamfered, round and domed shapes
+  (`render3d/kit-shapes.ts`, `kit.ts`), props on desks, shelves and kitchens (monitors with stands, keyboards, mugs,
+  books, jugs, carafes), and baked floor shadows, all within the same three merged buckets (30-session overview +35%
+  triangles, +5 draw calls); tests in `kit-shapes.test.ts`. Not done: hero props as CC0 models (no source reachable from
+  here), and wall items (whiteboard, clock, poster, TV) are still plain boxes.
+- [x] **P10-06 Rooms and the building** (L) — done (procedural, no new assets): framed windows with a recessed pane,
+  door frames with lintels and open leaves, light switch plates, wall-hung lamps that glow at night, room-name plaques
+  (one atlas draw call), a coping on the far outer walls, and a foundation, sidewalk, curb, lawn, lamp posts, planters
+  and trees round the building (`render3d/{building,decor,exterior,signs,signs-model}.ts`). Not done: KTX2 floor and wall
+  textures (no texture source reachable from here). Known: plaque text is small at the full overview zoom; an open door
+  leaf can clip a character standing at the jamb.
+- [x] **P10-07 Human character build** (M) — pipeline entry, profile, palette slots, LOD, budget tests.
+  Done: humans are the default (Settings → Characters: People, Robots, Simple shapes; `?robots=1` forces the robot; a
+  saved `'rigged'` migrates to People); 1.55 m tall; seated hips land on the seat centre (`rootPosition`, `seat.back`
+  and `seat.up` per profile) and the seat takes the weight; `CharacterProfile.arms` (`typeLift`, `raiseLift`, `elbow`,
+  `raiseElbow`) tunes the arm layers per model; `test/characters.test.ts` drives the real GLBs. Fixed on the way: bones
+  with a `.` never resolved (robot arms and held items never worked), the arm roll sign, and the bind-pose restore
+  that left static clip tracks in a T-pose (the likely cause of the pale collar and waist bits, not reproduced now).
+  Shots: `docs/progress/shots/p10-07-*.png`.
+- [x] **P10-08 Appearance v2** (M) — seed → body, skin, hair, palette, accessories (v2: no outfits or dress codes; the
+  free pack has none).
+  Done: `core/appearance.ts` (8 skin tones, 8 hair colours, 12 shirt colours clear of the alert hue, `appearanceFor`,
+  `bossAppearance`); six models, `human-m-{parted,buzzed,beard}` (the beard became `-parted-beard` and `-buzzed-beard` in P10-30) and `human-f-{buns,long,buzzed}` (about 155 KB each),
+  sharing one profile per body; `_SKIN` and `_HAIR` recolour masks beside `_TINT` (ADR 0008); the Boss maps its look
+  onto the same tables; `BossLook` ranges tightened (skin 0–7, hair 0–2, accessory 0); `deltaE` moved to
+  `shared/color.ts`. No accessories (the pack has none). Shots: `docs/progress/shots/p10-08-*.png`.
+- [x] **P10-09 Animation polish** (M) — library clips, retuned layers, blinking, stride matching.
+  Done: the library clips (since P10-01) and the retuned arm layers (P10-07).
+  - [x] retuned layers (seated typing, raised hand, per-model arm tuning)
+  - [x] blinking (P10-28: a baked `_BLINK` mask darkens the eye region to the skin tone, `render3d/blink.ts`)
+  - [x] stride matching (P10-29: the clip's playback rate follows the real speed, `render3d/stride.ts`, clamp 0.6–2.0)
+- [x] **P10-10 Theme refresh** (M) — all five packs, thumbnails, `theme:check`. Done on `feat/p10-10-theme-refresh` (the
+  four packs other than modern; owner review round 1 of 2 pending). Golden floors per theme (`GOLDEN_BY_THEME`,
+  `scripts/shot.mjs`, shots forced to `season=none`); baseline in `docs/progress/theme-baseline.md`; shots
+  `docs/progress/shots/p10-10-*`; notes in `docs/art-direction.md` and `docs/themes.md`.
+  - [x] cabin: honey wood instead of saturated orange-brown, lighter trim, rugs and chairs; golden 151/154/100/61 → 163/162/109/69
+  - [x] industrial: the darkest pack lifted (near-black concrete, trim and metal to warm stone and greys, brick softened); 85/84/66/46 → 148/148/103/69
+  - [x] startup: white walls to warm cream, accent from pink to violet (clear of the "needs you" magenta); 177/177/121/77 → 174/175/122/79
+  - [x] traditional: grey-purple carpet and navy cubicles and chairs lightened, warm-white tubes at night; 145/146/101/65 → 161/163/114/75
+  - [x] visual review fixes: traditional ceiling strips only over rooms (no slabs floating over the corridor, no glowing empty
+    areas at night; 161/163/112/72); startup pavement `#d9dde3` → `#aaa7a3` (no pale night pavement) and calmer rug colours
+    (170/170/117/75); thumbnails now 400 x 250 WebP, about 20 KB each instead of 230 KB PNGs (`npm run shot -- --thumbs`,
+    `theme:check` fails one over 100 KB, the picker falls back to its swatch if one fails to load)
+- [x] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip. — done: the tokens
+  and dark mode (P10-02), the HUD (`ui/hud.ts`, `hud-model.ts`: Walk `G`, Next needs you `J` with a count in the
+  reserved alert hue only when somebody waits, Ambient `H`; 44 px chips, `aria-pressed`, sits above the activity
+  panel), ambient mode (hides the top bar, sidebar and activity panel; `H` or Esc restores), and the "Reconnecting…"
+  pill with the canvas desaturated while the stream is down. The help dialog lists G, H and J.
+  - [x] HUD chips, ambient mode, reconnecting state
+  - [x] SVG icons instead of emoji (P10-31: `ui/icon-set.ts`, `ui/icons.ts`)
+  - [x] sidebar collapsed on a first run in a narrow window (P10-32; the owner pre-approved the team's recommendation)
+- [x] **P10-12 The Boss's office** (M) — done by P10-22: a boss corner in the reception (`BOSS_AREA_ID`, `core/layout/core.ts`; the core stays 2 columns wide), `boss_desk`/`boss_chair` kinds with kit fallbacks (`render3d/kit.ts`), one `'boss'` spot in every template (`templates.test.ts`).
+- [x] **P10-13 The Boss's look and settings** (M) — Settings → Boss editor (the backlog's character editor), saved in
+  the server's `profile.json` (`GET`/`PUT /api/profile`) with a localStorage cache, never from account data.
+  - [x] server profile (GET/PUT /api/profile, <dataDir>/profile.json)
+  - [x] client: the Settings → Boss editor (`ui/dialogs.ts`, `ui/boss-look.ts`) and `net/profile.ts` (fetch, cache,
+    save). The seed comes from the owner id (`seedOf`), the outfit tints the rig and the capsules, and the Boss wears no
+    badge.
+- [x] **P10-14 The Boss director** (M, trimmed in v2) — pure `client/src/core/boss/director.ts`: arrive, visit after
+  a confirmed owner action, neutral check-ins past waiting agents, coffee, leave; queue, cooldown, ≤ 6 errands per hour.
+  No "idle → working means you prompted" trigger. — done: `director.ts` (visit after an owner action, check-in at a
+  waiting agent once per 4 min, coffee after ~10 quiet min, 90 s cooldown, ≤ 6 per rolling hour, a stale or departed
+  agent's action dropped), `arbiter.ts` (walk mode, 60 s idle timeout), `Sim.tickBoss` runs the Boss's steps through
+  `runStep` outside `sim.chars`; `honesty.test.ts` extended (director, visits, walk mode, away, layout change mid-walk).
+- [x] **P10-15 Presence** (S) — page visibility and input; desktop idle time through the preload. — done: the model
+  (`presence.ts`, away after 5 min without input or a hidden page; the Boss fades at its desk); the DOM listeners are
+  `ui/presence-dom.ts`; desktop idle time via the preload deferred.
+- [x] **P10-16 Interactive tie-in** (S) — approving, answering and messaging send the Boss to the agent. — done: model
+  and queue (`owner-actions.ts`, `sim.bossActions` drained into the director); the UI emits (after a 2xx) are
+  `reportOwnerAction` in `ui/owner-actions.ts`, called by `ui/requests.ts` and `ui/compose.ts`.
+- [x] **P10-19 Day/night rework** (M, after P10-03) — done: `lightLevelsAt` with tested brightness floors
+  (`core/daylight.ts`), a sunnier day, daylight in unlit rooms, a Night brightness setting, `npm run shot -- --golden`
+  (four hours, a measured brightness floor each; CI); at night a lit room's floor lamps and ceiling fixtures cast warm
+  pools on the floor and nearby desks (one instanced additive mesh, +1 draw call, clipped to the room;
+  `render3d/lamps.ts`, `lamps-model.ts`), and characters get a fresnel rim light (`rim.ts`, `rig.ts`, `characters.ts`).
+  Strength was tuned by eye on software WebGL: check it on a real GPU.
+- [x] **P10-20 Reflective windows and sunlight** (M, after P10-19) — glass that reflects a sky environment map, sun
+  glints that follow the sun, sunlight patches on the floor, lit windows glowing at night — done: `render3d/glass.ts`
+  (reflective glass, sun glint band that follows `sunAt`, warm glow in lit rooms after dark), the sun's path in
+  `scene.ts` (`sunPosition`, about 55° at noon so shadows are long enough to see). Sunlight patches are not drawn: the
+  windows are on the far walls and the sun shines from the camera's side, so the sun's real shadows give the light in
+  rooms instead.
+- [x] **P10-17 Walk mode** (M, in v0.2 scope, after P10-26) — opt-in click-to-walk (`G`, HUD button; `Esc` or 60 s idle hands back
+  to the director). No WASD, no perspective follow-cam. — done: core (arbiter, `walk-mode` command, `Sim.tickBoss`) and
+  the UI: `G` and the Walk chip (`aria-pressed`), a crosshair cursor, `world.groundTile` and a ground click dispatching
+  `go` (a blocked tile does nothing and shows no marker; a click on an agent still selects it), a ring marker that fades
+  after 1.5 s (`render3d/tile-marker.ts`), Esc ends walk mode before it clears the selection, a quiet "The Boss is back
+  on its own" toast on the 60 s timeout. `canWalk` keeps `G` silent with the Boss off or before the first snapshot.
+  Presence (`ui/presence-dom.ts`: visibility, pointer and key input) feeds `sim.tickBoss` through
+  `world.setPresence`; owner actions (`ui/owner-actions.ts`) are reported after a 2xx by the Allow, Deny, Answer and
+  message sends (P10-16 emits). `J` now also opens the waiting agent's request card.
+- [x] **P10-21 Housekeeping for v2** (S) — `assets-incoming/README.md` describes the real pack (`.gltf` + `.bin` +
+  PNG), the asset pipeline reads `.gltf` folders, TASKS re-sliced — done: local sources `ubc-male`, `ubc-female`,
+  `ubc-hair` in `scripts/assets/sources.ts` pin every file each `.gltf` references (SHA-256), `verifyLocal` in
+  `scripts/assets/fetch.ts` names the missing or altered file, `assets:fetch` verifies them in place (tests in
+  `test/assets.test.ts`).
+- [x] **P10-22 Spike: Boss occlusion** (S) — a capsule Boss in the boss area and errand paths; can it hide a waiting
+  marker at any theme, hour or rotation? `docs/spikes/boss-occlusion.md`. — done: no; markers are DOM labels above
+  the canvas (`test/markers.test.ts`), and the Boss's label has the lowest declutter priority and never an alert
+  (`render3d/labels.ts`); the boss corner (`boss_desk`, `boss_chair`, one `'boss'` spot) replaces the reception's
+  east armchair corner (`BOSS_AREA_ID`, `core/layout/core.ts`), with kit fallbacks; `findFreeGroup` needs its `rng`.
+- [x] **P10-23 The Boss actor, static** (M) — `sim.boss`, outside `sim.chars` (design R1); the Boss sits
+  at the boss desk; honesty test (agents identical with and without the Boss); the Boss absent from lists, counts,
+  widget and snapshot. — done: `core/boss/boss.ts` (`bossInfo`, `BossActor.seatAt`, no spot reservation), `Sim.boss`,
+  `setBoss`, `drawables()`, re-seated on relayout and restyle; `world.ts` draws and labels `drawables()` and picks
+  through `render3d/pick.ts` (agents only); `showBoss` option ("Show the Boss" in Settings); `core/boss/honesty.test.ts`
+  runs 2 h of the seeded demo with and without the Boss (cold and warm start) and compares every agent every 100 ms.
+- [x] **P10-24 Picking and the anchored card** (M) — `render3d/pick.ts` (ray → ground → tile, reusing
+  `camera.groundAt`), `core/input/interactables.ts`, the one request card moved next to the agent (non-modal dialog,
+  edge pinning, stale close), `J` = next agent that needs you (`n` already toggles names); action-safety tests (design R5).
+  Done (wave 3, Task 10): `ui/card-anchor.ts` (pure `nextAnchor`, `placeCard`; tests), `createAnchoredCard` and the
+  panel's `take`/`giveBack` in `ui/requests.ts` (the one card is moved, never cloned; "Open next to <name>" in the
+  panel), `world.onRequestPick` and `world.projectHead` in `render3d/world.ts`, Esc closes the card first. Picking stays
+  on today's screen-space pick (`render3d/pick.ts`); the ray → tile `core/input/interactables.ts` is not built, as the
+  wave-3 plan doesn't need it. Checked in Playwright on the demo with interactive mode (`docs/progress/shots/p10-24-card.png`).
+- [x] **P10-25 Visitor seams** (S) — snapshot field-classification coverage test, ADR 0012 (multiplayer non-goals and
+  seams), Settings → Privacy → Reset local data, "Hide project names".
+  Done (wave 5, Task 14): `shared/classification.ts` (a `satisfies Record<keyof X, FieldClass>` table per interface and
+  `unclassifiedKeys`, a recursive walk; tests over the demo office and a snapshot with every optional field),
+  [ADR 0012](docs/adr/0012-visitors-non-goals.md), `core/display-names.ts` (`displayRoomName`, `displayRoomPath`,
+  `displayRoomText`; routed through the room label, the plaques, the sidebar and its search, the drawer, the feed and
+  the notices), `hideProjectNames` in `core/options.ts`, `world.onOptions`, and Settings → Privacy (the toggle and Reset
+  local data, `clearAppStorage` in `ui/dom.ts`). Checked in Playwright on the demo (`docs/progress/shots/p10-25-privacy.png`).
+- [x] **P10-26 Input router and `PlayerCommand`** (M) — one router replaces the global keydown switch and the
+  re-dispatch to the camera; Esc closes one layer per press; `PlayerCommand` + pure `dispatch` (design R4). Done (the
+  router; `PlayerCommand` moved to P10-27, outside wave 2's Task 6): `ui/input-router.ts` (pure `routeKey`,
+  `isTypingTarget`, `nextWaiting`), one listener in `ui/index.ts`, `cameraKey` exported from `render3d/camera.ts`
+  (the canvas no longer handles keys in the office), `J` next agent that needs you, `L` collapses the list, `G`
+  reserved for walk mode, help lists `J` and `L`.
+- [x] **P10-18 Performance and close** (M) — `docs/perf.md` per tier, soak, screenshots, CHANGELOG, ASSETS, ADRs.
+  Done (wave 5, Task 15): `docs/perf.md` "v2" (draw calls and triangles per tier at 30 sessions, the four golden means,
+  the 8 h soak with the Boss on; all labelled software WebGL), `scripts/soak.ts` runs `sim.tickBoss` by default and
+  checks the Boss never enters the per-agent state (`--no-boss` to compare; `server/test/soak.test.ts` covers 2 h),
+  ADRs [0010](docs/adr/0010-boss-actor-and-commands.md) and [0011](docs/adr/0011-interaction-layer.md), "Update (v2)"
+  notes on ADRs 0003, 0005, 0007 and 0009, CHANGELOG `## 0.2.0`, README (the Boss paragraph and the hero shot),
+  ASSETS (rig profiles, the UBC licence text), the Phase 10 status below. `npm run release -- 0.2.0` is **not** run
+  (see `docs/progress/v2-progress.md`).
+- [x] **P10-27 `PlayerCommand` and `dispatch`** (S, split out of P10-26, before P10-17) — `core/boss/commands.ts`:
+  `PlayerCommand` (`go`, `visit`, `return`, `walk-mode`) and a pure `dispatch(sim, cmd)`, the only way the player moves
+  the Boss (design §1, R13).
+  Done (wave 3, Task 11): `core/boss/commands.ts` (`PlayerCommand`, pure `dispatch`), `Sim.dispatch`, `BossActor.control`
+  (`'director' | 'player'`); invalid commands return false and change nothing; `walk-mode` flips the control; `go`,
+  `visit` and `return` queue steps on `boss.ch.queue` that wait for the Boss runner (P10-17); `commands.test.ts` reruns
+  the honesty check with commands flowing (agents identical).
+
+- [x] **P10-28 Blinking** (S) — the people blink at random intervals (the eyes close to the lid colour, no morph
+  targets needed); off under reduced motion.
+  Done: `render3d/blink.ts` (`BlinkState`: 2.5 to 6 s gaps from the seed, ~150 ms, 12% doubles; asleep = closed, reduced
+  motion = open, a long gap restarts the schedule) and a per-character `uBlink` over the `_blink` eye mask (colour only: eyes mix
+  to the skin colour x 0.8), updated only while on screen. Visible at the closest zoom (faintly, on light skin) and
+  clearly in the drawer and close-ups; not at the overview zoom. Shots: `docs/progress/shots/p10-28-blink-*.png`.
+- [x] **P10-29 Stride matching** (S) — walk and run clip speed follows the character's real ground speed, so feet
+  don't skate.
+  Done: `render3d/stride.ts` (`StrideTracker`, `strideScale`, clamp 0.6 to 1.7, teleport guard), `RigView` sets the walk and run
+  `timeScale` from the position deltas (elapsed = `pending`, reset when hidden); `clips.walkSpeed`/`runSpeed` in the profiles
+  (robot 1.15/2.1, humans 0.95/5.0 office m/s), checked against the real clips within 10% in `test/characters.test.ts`.
+- [x] **P10-30 Hair plus beard** (S) — male models get a hairstyle together with the beard instead of a bald head with a
+  beard (`human-m-*-beard`).
+  Done: `human-m-{parted,buzzed,parted-beard,buzzed-beard}` (the build merges a list of hair parts onto `Head`; ≤ 6,000
+  triangles, 23 joints, 1 draw call each; `human-m-beard` removed); the `_BLINK` eye mask for P10-28 built in the same
+  rebuild (all six human GLBs once, ~1.1 MB in all); per-body hair counts (`HAIR_STYLE_COUNTS` m 4, f 3; Boss `hair` 0–3);
+  the profile-name regex `^human-[mf]`. Existing seeds change hairstyle (3 to 4 male models); the Boss's `hair: 2` is
+  now `parted-beard`. Shot: `docs/progress/shots/p10-30-beards.png`.
+  Review fix: the buzzed cuts (`Hair_Buzzed*`, thin caps) are no longer decimated (`keepWhole`), so no skin shows through
+  the crown; the body takes a slightly bigger cut to stay at 6,000 triangles. Shot: `p10-30-buzzed-fixed.png`. The jagged
+  neckline stays a known issue (`docs/spikes/humans.md`; fixed in P10-36).
+- [x] **P10-36 Smooth neckline** (S) — the skin/shirt edge at the neck (and the shirt hem, wrists and ankles) is a smooth
+  line at the closest zoom, within the budget.
+  Done: the sawtooth came from deciding regions per vertex and per triangle (not from decimation), so `bakeTextureRegions`
+  now keeps each body vertex's weight per region and `splitByRegion` cuts the triangles along the contour where two regions'
+  weights are equal (`cutAtContours`, `appendEdgeVertices` in `scripts/assets/pipeline.ts`); no shader change, no border
+  locking needed. Hands and fingers are skin by joint (a dark texel left a patch on a finger). All seven human GLBs rebuilt:
+  5,994 to 5,998 triangles, 23 joints, 1 draw call, 150 to 158 KB; the corner turn at the neck is at most 54 degrees (was
+  147), at the hem 36 (was 144), asserted on the committed models in `test/assets.test.ts`. Shots:
+  `docs/progress/shots/p10-36-*.png`. Notes: `docs/spikes/humans.md`.
+- [x] **P10-31 SVG icon set** (S) — the top bar, drawer, desktop shell, request card and conversation view no longer use emoji.
+  Done: `client/src/ui/icon-set.ts` (24 stroke icons on a 24 px grid, `currentColor`, `iconMarkup`; pure) and `ui/icons.ts` (`icon()` builds the
+  element, `aria-hidden` unless it has a `label`); `dom.ts` gained `iconButton`, `iconText`, `iconLabelButton` and `lineNodes`; `model.ts` gained
+  `agentLine` (the hand icon replaces the "needs you" emoji in the sidebar, the hover tip and the drawer). Kept on purpose: the server's activity
+  icons (`ActivityDescription.icon`, content from the tool table, not chrome), the provider shape glyphs (a colour-blind cue) and the typographic
+  marks `· … × ✓ ›`. Tests: `ui/icons.test.ts` (every icon is valid SVG that takes `currentColor`), `test/ui-icons.test.ts` (every icon a call
+  site asks for exists, none is unused, no pictograph is left in `client/src/ui`).
+- [x] **P10-32 Sidebar default** (XS) — on a first run (nothing saved) the sidebar starts collapsed when the window is narrower than
+  1100 px and open otherwise; a saved choice always wins.
+  Done: `ui/layout-prefs.ts` (`sidebarCollapsedInitially`, pure, `layout-prefs.test.ts`); `ui/sidebar.ts` reads and saves the user's own
+  toggle under `agent-office:sidebar` (the automatic choice is not saved). Documented in `docs/art-direction.md`, the README and the 0.2.0
+  CHANGELOG.
+
+- [x] **P10-33 Layout at about 700 and 1280 px** (S) — the usage pill no longer wraps at 1280 px, and the panels keep their proportions in a
+  narrow window.
+  Done in `ui/ui.css` (plus `ui/panels.ts`, `sidebar.ts`, `index.ts`): the usage strip is one line that gives way before the counters (the
+  5-hour window only below 1500 px, the percentage alone below 1100 px; the tooltip keeps everything); the counters' words and the
+  connection text become visually hidden (not removed) in narrow windows; the top bar height is `--topbar-h` (56 px and 44 px buttons on touch
+  screens) and the panels below it follow it, and so does the camera's top inset; a collapsed list is only its search row, gives its width
+  back to the camera and lets the activity panel and the HUD sit at the left edge; at 761 to 1100 px the list and the details are slimmer;
+  at 760 px and below the list hides while the details sheet is open (they used to overlap); the activity panel is at most 260 px tall.
+  `scripts/shot.mjs` gained `--viewport WxH` and `--dialogs`. Tests: `test/ui-layout.test.ts`. Shots: `docs/progress/shots/p10-33-before-*.png`
+  and `p10-33-after-*.png` (700x800, 1280x720, and 1000x700 after).
+
+- [x] **P10-34 DOM test for the request card** (S) — acceptance criteria AC5 and AC6 of the v2 design, at DOM level.
+  Done: `ui/request-card.test.ts` (19 tests) drives the real `createRequests` and `createAnchoredCard` and the real `OfficeStore` (fed by a fake
+  event stream) over `ui/test-dom.ts`, a small fake DOM written for it (the repo has no jsdom or happy-dom and gains none). AC5: the card in the
+  Requests panel and the one next to the agent are the same element with the same request id (moved, never cloned), only one set of buttons
+  exists, the dialog takes the focus (not a button), and nothing is sent until Allow or Deny is pressed. AC6: a request answered elsewhere,
+  replaced, or an agent that left closes the card in the same snapshot, with the right note, and the card goes back to the panel. Checked
+  against a mutation (the snapshot handler disabled makes six tests fail).
+
+- [x] **P10-35 A selectable Boss body** (S) — the Boss can be the male or the female body (it was always male).
+  Done: `BossLook.body: 'm' | 'f'` in `shared/profile.ts` (additive: a stored or cached profile without it reads as `'m'`, and every validated
+  look carries it; the hair style is the body's own, 0 to 3 male and 0 to 2 female, and the validator says which); `bossAppearance` maps the
+  look onto `human-m-*` or `human-f-{buns,long,buzzed}` and clamps inside the body's styles; Settings → Boss has Body and Hairstyle selects
+  (`ui/dialogs.ts`, `ui/boss-look.ts`: `withBody` keeps the style number when the new body has it); `server/profile.ts` needed no change (it
+  validates through `validateProfile`) and `net/profile.ts` caches and sends the look as it is. The Boss still never enters per-agent state
+  (`core/boss/honesty.test.ts` passes). Tests: validator, migration (server file, client cache, PUT without the field), appearance mapping,
+  editor choices, the profile round trip.
+
+**Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
+updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at
+`medium` at most 300 draw calls for 30 agents and 15 rooms in CI and
+60 fps on an integrated GPU.
+
+---
+
 ## Backlog (unscheduled)
 
 - Day timelapse (**Ref:** `server/history/timeline.ts`, `shared/timeline.ts`, `client/src/ui/timelapse.ts`).
 - "My day" stats (**Ref:** `shared/daystats.ts`, `server/history/daystats.ts`).
-- Character editor (**Ref:** `client/src/ui/character-editor.ts`).
+- Character editor (**Ref:** `client/src/ui/character-editor.ts`). Planned as P10-13 for the Boss.
 - Phone access with a login (**Ref:** `server/remote/*`).
 - Multi-floor buildings, with elevators between floors.
 - A WebXR / VR walk-through.
 - AI theme generator: describe a space, any LLM drafts a `theme.json`, the schema validates it, and you preview it.
 - More adapters: Aider, OpenCode, Cursor CLI, Copilot CLI.
+- Claude Code cloud sessions (claude.ai/code): they run in Anthropic's containers, so no local files or hooks reach
+  the office. Start with a spike: can a third-party app read your cloud sessions and their events (supported API,
+  format, freshness, sign-in)? If yes, an opt-in `claude-code-cloud` adapter, with an ADR for the outbound call.
 - Translations (i18n).

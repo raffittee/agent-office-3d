@@ -101,7 +101,8 @@ export type SpotKind =
   | 'sink'
   | 'elevator'
   | 'talk'
-  | 'watch'; // a standing place to watch a match
+  | 'watch' // a standing place to watch a match
+  | 'boss'; // the Boss's chair (P10-22): exactly one, the Boss's own; no agent behavior ever asks for it
 
 /**
  * A point of interest. The character walks to the approach tile (tx, ty), which is walkable, then "snaps" to the

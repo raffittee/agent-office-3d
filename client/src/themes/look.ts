@@ -3,9 +3,10 @@
 // to the built-in look, so a pack only states what it changes.
 import type { DecorSpec, FurnitureSpec, KitRole, LayoutTemplate, MaterialPreset, Surface, ThemePack } from '../../../shared/theme';
 import type { AreaKind } from '../core/layout/types';
+import type { PostfxRequest } from '../core/postfx';
 import { roomTheme as defaultRoomTheme } from '../core/room-theme';
 import type { FloorKind, FurnitureKind, RoomTheme, WallPattern, WallStyle } from '../core/vocab';
-import type { KitStyle } from '../render3d/kit';
+import { PALETTE_ACCENT_ROLE, type KitStyle } from '../render3d/kit';
 
 /** How a surface is drawn: a flat color plus a procedural pattern (no textures). */
 export type SurfacePattern = 'plain' | 'tile' | 'wood' | 'carpet' | 'concrete' | 'marble' | 'brick';
@@ -128,6 +129,8 @@ export interface Look {
   rugTint: string | null;
   lighting: LightingLook;
   decor: DecorSpec[];
+  /** The pack's `postfx` request (bloom strength, ambient occlusion); drawn on the `high` tier only (core/postfx.ts). */
+  postfx?: PostfxRequest;
   /** A room's palette from its seed (feeds the sim's layout: rug and wall colors, desk and chair variants). */
   roomTheme(seed: number): RoomTheme;
   /** The floor of an area. */
@@ -178,6 +181,7 @@ export function resolveLook(pack: ThemePack): Look {
       practical: practicals === 'neon' ? pack.palette.accent : PRACTICAL[practicals] ?? PRACTICAL.none!,
     },
     decor: pack.decor ?? [],
+    postfx: pack.postfx,
     roomTheme(seed: number): RoomTheme {
       const base = defaultRoomTheme(seed);
       const n = variants.length;
@@ -215,7 +219,8 @@ export function resolveLook(pack: ThemePack): Look {
     },
     kit: {
       color(kind, role: KitRole) {
-        return furniture[kind]?.colors?.[role] ?? kitColors[role];
+        const accent = PALETTE_ACCENT_ROLE[kind] === role ? pack.palette.accent : undefined;
+        return furniture[kind]?.colors?.[role] ?? accent ?? kitColors[role];
       },
       procedural(kind) {
         return furniture[kind]?.procedural;

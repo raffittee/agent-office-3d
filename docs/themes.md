@@ -81,7 +81,12 @@ you leave out falls back to the default look. Colors are always `#rrggbb`.
 "lighting": { "ambient": "#ffe9d0", "ground": "#8a7a68", "ambientIntensity": 2.1, "sun": { "color": "#ffe2b8", "intensity": 1.3 }, "practicals": "edison-bulbs" }
 ```
 
-`ambient` and `ground` are the sky and floor colors of the soft fill light. `sun` is the directional light.
+`ambient` and `ground` are the sky and floor colors of the soft fill light. `sun` is the directional light. Both
+intensities are the values at midday; the renderer scales them through the day and night (`lightLevelsAt`), so don't
+bake the time of day into them. The fill sets how dark a shadow is and the sun's intensity how strong it is: a high
+`sun.intensity` over a low `ambientIntensity` gives deep, contrasty shadows, the reverse a flat look. The sun casts
+real shadows on the medium and high graphics quality (none on low); its direction is fixed by the simulation, not
+by the theme.
 `practicals` sets the color of bulbs and light strips in your decor: `edison-bulbs` (amber), `fluorescent` (cool
 white), `warm`, `neon` (your accent) or `none`. A dark office reads badly from far away, so keep `ambientIntensity`
 near 2.
@@ -90,11 +95,15 @@ near 2.
 
 Furniture is keyed by **semantic kind**: `desk`, `desk_back`, `office_chair`, `office_chair_front`, `meeting_table`,
 `stool`, `sofa`, `armchair`, `coffee_machine`, `water_cooler`, `bookshelf`, `plant_tall` and so on. The preview page
-labels every kind. For each kind you can do one of three things, from least to most work.
+labels every kind. The Boss's corner in the reception has its own two kinds: `boss_desk` (3 tiles wide; its top
+takes `kit.top`) and `boss_chair` (its `seat` takes the theme's `palette.accent` unless you set
+`furniture.boss_chair.colors.seat`). For each kind you can do one of three things, from least to most work.
 
-1. **Recolor it.** The built-in boxes have *part roles*: `body`, `top` (desk and table tops), `frame` (legs and
-   metal), `seat` (upholstery), `accent` (small details like books), `foliage`, `pot` and `screen`. Set them for
-   every kind at once with `kit`, or per kind with `colors`:
+1. **Recolor it.** The built-in shapes (boxes, chamfered boxes, cylinders, domes; furniture kit v2) have *part
+   roles*: `body`, `top` (desk and table tops), `frame` (legs and metal), `seat` (upholstery), `accent`,
+   `foliage`, `pot` and `screen`. Set them for every kind at once with `kit`, or per kind with `colors`. Small props
+   (keyboards, mugs, books, handles, lit panels) keep their own colors, so `accent` only touches what a look marks
+   as its accent. Cushions, drawer fronts and the like are a shade of their role's color, so they follow too:
 
    ```json
    "kit": { "frame": "#2b2d30", "top": "#a77b4f" },
@@ -133,10 +142,23 @@ win over `kit`). Five or six entries are plenty.
 
 Decor never touches the floor where people walk.
 
-### Not drawn yet
+### Post-processing (`postfx`)
 
-`postfx` (`bloom`, `ao`) is accepted and validated, but not drawn in this version: it costs too much on integrated
-GPUs.
+```json
+"postfx": { "bloom": 0.25, "ao": true }
+```
+
+Drawn on the `high` graphics tier only (Settings → Graphics quality, or `?quality=high`); `low` and `medium` ignore it and
+never load the code for it. It is a request, not a guarantee: a machine without half-float render targets draws the
+plain frame.
+
+- `bloom` (0 to 2): the strength of the glow around the brightest things (lamps, screens, window light after dark,
+  the sun's glint). 0 turns it off.
+- `ao` (`true` or `false`): ambient occlusion, the soft contact shadow under desks and along walls.
+- A pack that doesn't say anything gets a light default (`bloom` 0.2, `ao` on). Say `"bloom": 0` or `"ao": false` to
+  turn one off.
+- Anti-aliasing (SMAA) is always on with the chain: `high` has no multisampled canvas.
+- A theme switch applies the new pack's `postfx` at once.
 
 ## 4. Add a model (optional)
 
@@ -168,16 +190,36 @@ npm run theme:check
 This validates every pack against the schema, checks that the id matches the folder, that referenced files exist
 inside the pack, and that the pack is within 15 MB. CI runs the same check.
 
+### Look at it, in four lights
+
+A pack is judged by eye, not by its hex values. Colours on the kit and on patterned floors come out about two stops
+darker than the number you typed (a `#8a8f96` locker is nearly black), and the sun and fill add their own tint, so
+pick lighter, less saturated values than you think you need and check the picture.
+
+- Open `/?theme=<id>&season=none&hour=13:30` (and `08:00`, `18:30`, `22:30`). `season=none` switches the Halloween and
+  holiday overlays off, which otherwise tint walls and rugs and hide what your pack does.
+- By day the goal is clay: matte, warm, soft contrast. At night the goal is lamplight: warm pools around the lamps and
+  bulbs over a quiet dark. Keep walls and floors off pure white and near-black.
+- People must stay legible: a seated person's shirt and skin must not vanish into the floor, the rug or the chair. Check
+  a desk close up, and keep room-variant chairs and rugs lighter than the floor's darkest tone.
+- No accent (`palette.accent` or any `roomVariants[].accent`) may be close to the reserved "needs you" magenta
+  (`#cf2f8b`); `npm run theme:check` rejects one with ΔE under 12. Prefer hues well away from pink, so a waiting agent
+  is the only pink in the office.
+- `npm run shot -- --golden` shoots every pack at the four hours and fails if the building's mean brightness drops below
+  that pack's floor (`GOLDEN_BY_THEME` in `scripts/shot.mjs`). Add a row for a new built-in pack.
+
 ## 6. Thumbnail (optional)
 
-The theme picker shows `thumbnail` (a `.png` or `.webp` in the pack). Without one, it draws a swatch from your
-colors. To render thumbnails of every pack the way the built-ins have them:
+The theme picker shows `thumbnail` (a `.webp` or `.png` in the pack) at about 130 px wide, so 400 x 250 is plenty and
+keeps a pack light (the built-ins are about 20 KB each). Without a thumbnail, or if it fails to load, the picker
+draws a swatch from your colors. To render thumbnails of every pack the way the built-ins have them:
 
 ```sh
 npm run build && npm run shot -- --thumbs
 ```
 
-This writes `themes/<id>/thumb.png`. Add `"thumbnail": "thumb.png"` to your `theme.json`.
+This writes `themes/<id>/thumb.webp` (400 x 250). Add `"thumbnail": "thumb.webp"` to your `theme.json`.
+`npm run theme:check` fails a thumbnail over 100 KB.
 
 ## 7. Make it the default (optional)
 

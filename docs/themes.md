@@ -197,14 +197,16 @@ pick lighter, less saturated values than you think you need and check the pictur
 
 ## 6. Thumbnail (optional)
 
-The theme picker shows `thumbnail` (a `.png` or `.webp` in the pack). Without one, it draws a swatch from your
-colors. To render thumbnails of every pack the way the built-ins have them:
+The theme picker shows `thumbnail` (a `.webp` or `.png` in the pack) at about 130 px wide, so 400 x 250 is plenty and
+keeps a pack light (the built-ins are about 20 KB each). Without a thumbnail, or if it fails to load, the picker
+draws a swatch from your colors. To render thumbnails of every pack the way the built-ins have them:
 
 ```sh
 npm run build && npm run shot -- --thumbs
 ```
 
-This writes `themes/<id>/thumb.png`. Add `"thumbnail": "thumb.png"` to your `theme.json`.
+This writes `themes/<id>/thumb.webp` (400 x 250). Add `"thumbnail": "thumb.webp"` to your `theme.json`.
+`npm run theme:check` fails a thumbnail over 100 KB.
 
 ## 7. Make it the default (optional)
 

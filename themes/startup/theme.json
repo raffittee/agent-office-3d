@@ -6,7 +6,7 @@
   "description": "An open-plan space with light wood floors, bean bags, ping-pong, neon signs, plant walls, string lights and loud colors.",
   "author": "Agent Office contributors",
   "license": "CC0-1.0",
-  "thumbnail": "thumb.png",
+  "thumbnail": "thumb.webp",
   "layout": { "template": "open-plan", "wallHeight": 3.0 },
   "palette": { "base": "#faf6ee", "accent": "#7b5cff", "background": "#e6e6ef" },
   "materials": {

@@ -6,7 +6,7 @@
   "description": "The example custom theme from docs/themes.md: log-cabin wood, warm bulbs, plaid seats, and two models of its own (a potted cactus and a round side table).",
   "author": "Agent Office contributors",
   "license": "CC0-1.0",
-  "thumbnail": "thumb.png",
+  "thumbnail": "thumb.webp",
   "layout": { "template": "corridor", "wallHeight": 3.0 },
   "palette": { "base": "#f3e7d3", "accent": "#a8452f", "background": "#e9dfcf" },
   "materials": {

@@ -6,7 +6,7 @@
   "description": "Carpet tiles, cubicles, fluorescent strip lights, wooden desks, filing cabinets, a water cooler and framed certificates on the walls.",
   "author": "Agent Office contributors",
   "license": "CC0-1.0",
-  "thumbnail": "thumb.png",
+  "thumbnail": "thumb.webp",
   "layout": { "template": "corridor", "wallHeight": 2.7 },
   "palette": { "base": "#efe9da", "accent": "#2f5d50", "background": "#e2ddd0" },
   "materials": {

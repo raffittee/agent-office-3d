@@ -12,7 +12,8 @@
 // the floors don't move with the Halloween and holiday overlays (the calendar must not decide whether CI passes).
 
 // --themes also switches live to every theme pack and saves theme-<id>.png (P4-02: no page errors, state kept).
-// --thumbs writes each theme's picker thumbnail to themes/<id>/thumb.png (run after changing a built-in theme).
+// --thumbs writes each theme's picker thumbnail to themes/<id>/thumb.webp, 400x250 (the picker shows it at about 130 px; run
+// after changing a built-in theme; the season overlay is off, so the calendar never decides what a thumbnail looks like).
 //
 // Browser: $CHROME_PATH if set, else the installed Chrome ("chrome" channel), else Playwright's own Chromium.
 // Software WebGL (SwiftShader) is fine: this checks that the office renders, not how fast.
@@ -57,6 +58,26 @@ const GOLDEN_BY_THEME = {
 const onlyTheme = arg('theme', '');
 const goldenThemes = onlyTheme ? [onlyTheme] : Object.keys(GOLDEN_BY_THEME);
 const enforceFloors = arg('floors', 'on') !== 'off';
+
+/** Scales a PNG down and re-encodes it as WebP in the browser (Chrome encodes WebP; Playwright's screenshots are PNG or JPEG only). */
+async function toWebp(page, png, width, height, quality = 0.82) {
+  const b64 = await page.evaluate(
+    async ({ data, width, height, quality }) => {
+      const bmp = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (ch) => ch.charCodeAt(0))], { type: 'image/png' }));
+      const c = new OffscreenCanvas(width, height);
+      const g = c.getContext('2d');
+      g.imageSmoothingQuality = 'high';
+      g.drawImage(bmp, 0, 0, width, height);
+      const blob = await c.convertToBlob({ type: 'image/webp', quality });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    },
+    { data: png.toString('base64'), width, height, quality },
+  );
+  return Buffer.from(b64, 'base64');
+}
 
 const freePort = () =>
   new Promise((ok, fail) => {
@@ -105,7 +126,7 @@ async function main() {
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => m.type() === 'error' && errors.push(`console: ${m.text()}`));
-    await page.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}${hour ? `&hour=${encodeURIComponent(hour)}` : ''}${extra}`);
+    await page.goto(`http://127.0.0.1:${port}/?mock=1&seed=${seed}&sessions=${sessions}${hour ? `&hour=${encodeURIComponent(hour)}` : ''}${thumbs ? '&season=none' : ''}${extra}`);
     await page.waitForFunction(() => window.agentOffice?.world?.stats().agents > 0, null, { timeout: 30_000 });
     await page.waitForTimeout(6000);
     const overview = await page.evaluate(() => window.agentOffice.world.stats());
@@ -130,7 +151,8 @@ async function main() {
         if (thumbs) {
           await page.evaluate(() => document.getElementById('ui').style.setProperty('visibility', 'hidden'));
           await page.evaluate(() => document.getElementById('labels').style.setProperty('visibility', 'hidden'));
-          await page.screenshot({ path: join(root, 'themes', id, 'thumb.png'), clip: { x: 400, y: 170, width: 800, height: 500 }, scale: 'css' });
+          const shot = await page.screenshot({ clip: { x: 400, y: 170, width: 800, height: 500 }, scale: 'css' });
+          writeFileSync(join(root, 'themes', id, 'thumb.webp'), await toWebp(page, shot, 400, 250));
           await page.evaluate(() => document.getElementById('ui').style.removeProperty('visibility'));
           await page.evaluate(() => document.getElementById('labels').style.removeProperty('visibility'));
         }

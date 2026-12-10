@@ -764,6 +764,10 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   - [x] industrial: the darkest pack lifted (near-black concrete, trim and metal to warm stone and greys, brick softened); 85/84/66/46 → 148/148/103/69
   - [x] startup: white walls to warm cream, accent from pink to violet (clear of the "needs you" magenta); 177/177/121/77 → 174/175/122/79
   - [x] traditional: grey-purple carpet and navy cubicles and chairs lightened, warm-white tubes at night; 145/146/101/65 → 161/163/114/75
+  - [x] visual review fixes: traditional ceiling strips only over rooms (no slabs floating over the corridor, no glowing empty
+    areas at night; 161/163/112/72); startup pavement `#d9dde3` → `#aaa7a3` (no pale night pavement) and calmer rug colours
+    (170/170/117/75); thumbnails now 400 x 250 WebP, about 20 KB each instead of 230 KB PNGs (`npm run shot -- --thumbs`,
+    `theme:check` fails one over 100 KB, the picker falls back to its swatch if one fails to load)
 - [x] **P10-11 UI polish** (M) — design tokens, dark mode, consistent panels and labels, Boss chip. — done: the tokens
   and dark mode (P10-02), the HUD (`ui/hud.ts`, `hud-model.ts`: Walk `G`, Next needs you `J` with a count in the
   reserved alert hue only when somebody waits, Ambient `H`; 44 px chips, `aria-pressed`, sits above the activity
@@ -884,6 +888,9 @@ in `npm run demo`, the frame rates on a real GPU (`/?stats=1`), and the other it
   rebuild (all six human GLBs once, ~1.1 MB in all); per-body hair counts (`HAIR_STYLE_COUNTS` m 4, f 3; Boss `hair` 0–3);
   the profile-name regex `^human-[mf]`. Existing seeds change hairstyle (3 to 4 male models); the Boss's `hair: 2` is
   now `parted-beard`. Shot: `docs/progress/shots/p10-30-beards.png`.
+  Review fix: the buzzed cuts (`Hair_Buzzed*`, thin caps) are no longer decimated (`keepWhole`), so no skin shows through
+  the crown; the body takes a slightly bigger cut to stay at 6,000 triangles. Shot: `p10-30-buzzed-fixed.png`. The jagged
+  neckline stays a known issue (`docs/spikes/humans.md`).
 
 **Exit:** humans by default (the robot as a setting), the Boss in their office reacting to your work, all five themes
 updated, day and night both easy to read with windows that catch the sun, golden shots reviewed by you, and at

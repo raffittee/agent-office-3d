@@ -253,11 +253,13 @@ function human(body: 'm' | 'f', style: string, hair: string | readonly string[],
       ],
       // long sleeves and trousers; neck, head and hands stay skin. The head and neck are skin by joint, not by texel: the
       // face texture's dark lips and eye corners are nearer the trouser colour than the skin colour, and read as navy holes
-      // (P10-30, seen in the close-ups of the beard)
+      // (P10-30, seen in the close-ups of the beard). The hands and fingers are too (P10-36): a dark texel on the male hand
+      // snapped to the trouser colour and left a dark patch on a finger. Where two of these meet (the neckline, the hem, the
+      // wrists, the ankles) the pipeline cuts along the contour where their joint weights are equal, so each edge is smooth.
       clothes: {
         material: bodyMaterial,
         joints: [
-          [/^(Head|neck_)/, 'skin'],
+          [/^(Head|neck_|hand_|thumb|index|middle|ring|pinky)/, 'skin'],
           [/^(spine_|clavicle_|upperarm_|lowerarm_)/, 'top'],
           [/^(pelvis|thigh_|calf_)/, 'bottom'],
           [/^(foot_|ball_)/, 'shoes'],

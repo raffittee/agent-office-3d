@@ -78,3 +78,11 @@ The spike found three things the plan didn't assume:
 - **Stride matching.** The profile's `clips.walkSpeed` and `runSpeed` are the ground speeds (office m/s) the clips cover,
   measured with the three mixer (`test/characters.test.ts`); the renderer plays the walk and run clips at the real ground
   speed over them (clamped 0.6 to 1.7).
+
+### Consequences added by P10-36 (smooth region edges)
+
+- **Region edges are cut, not stair-stepped.** The body's regions were decided per vertex and per triangle, so the skin
+  and shirt edge at the neck (and the shirt hem, wrists and ankles) was a sawtooth along the mesh's long thin triangles.
+  The bake now keeps each vertex's weight per region and cuts the triangles along the contour where two regions' weights
+  are equal; each triangle is still one flat region, so the masks, the shader and the one-draw-call rule are unchanged.
+  The cut adds about 600 triangles before decimation, which meshopt takes out again (every model stays at 6,000 or fewer).

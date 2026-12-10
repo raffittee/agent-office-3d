@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Document, type Node, type Primitive } from '@gltf-transform/core';
+import { dequantize } from '@gltf-transform/functions';
 import { zlibSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { listAssetFiles, listedFiles, summariseGlb } from '../scripts/assets/check';
@@ -366,6 +367,103 @@ describe('human pipeline (P10-01)', () => {
     expect(new Set(colorsPerTriangle(clothed.prim()).flat())).toEqual(new Set(['0,1,0']));
   });
 
+  it('cuts a region edge along the smooth contour where two regions\' weights are equal, not along the mesh\'s triangles (P10-36)', () => {
+    const doc = new Document();
+    const { buffer, scene, skin } = makeRig(doc, ['Root', 'Head'], 1);
+    // a 4 × 2 grid of vertices, x = 0..3: the weight on Head grows with x (0, 1/3, 2/3, 1), so the regions meet at x = 1.5,
+    // in the middle of a column of cells, where no mesh edge runs
+    const pos: number[] = [];
+    const joints: number[] = [];
+    const weights: number[] = [];
+    for (let y = 0; y < 2; y++)
+      for (let x = 0; x < 4; x++) {
+        pos.push(x, y, 0);
+        joints.push(0, 1, 0, 0);
+        weights.push(1 - x / 3, x / 3, 0, 0);
+      }
+    const idx: number[] = [];
+    for (let x = 0; x < 3; x++) idx.push(x, x + 1, x + 4, x + 1, x + 5, x + 4);
+    const acc = (type: 'VEC3' | 'VEC4', arr: Float32Array | Uint16Array) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', acc('VEC3', new Float32Array(pos)))
+      .setAttribute('NORMAL', acc('VEC3', new Float32Array(pos.map((_, i) => (i % 3 === 2 ? 1 : 0)))))
+      .setAttribute('JOINTS_0', acc('VEC4', new Uint16Array(joints)))
+      .setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array(weights)))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array(idx)).setBuffer(buffer))
+      .setMaterial(doc.createMaterial('Body'));
+    scene.addChild(doc.createNode('G').setMesh(doc.createMesh().addPrimitive(prim)).setSkin(skin));
+    bakeTextureRegions(doc, { a: '#ff0000', b: '#0000ff' }, { clothes: { material: /Body/, joints: [[/^Root$/, 'a'], [/^Head$/, 'b']] }, tint: ['b'] });
+    const p = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
+    const P = p.getAttribute('POSITION')!;
+    const I = p.getIndices()!;
+    const tint = p.getAttribute('_TINT')!;
+    const at = (i: number) => P.getElement(i, [] as number[]);
+    let area = 0;
+    for (let t = 0; t < I.getCount(); t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => at(I.getScalar(t + k)));
+      const cx = (a![0]! + b![0]! + c![0]!) / 3;
+      // every triangle is one region, and it is the region of its side of the contour
+      const flags = [0, 1, 2].map((k) => tint.getScalar(I.getScalar(t + k)));
+      expect(new Set(flags).size).toBe(1);
+      expect(flags[0]).toBe(cx > 1.5 ? 1 : 0);
+      area += Math.abs((b![0]! - a![0]!) * (c![1]! - a![1]!) - (c![0]! - a![0]!) * (b![1]! - a![1]!)) / 2;
+    }
+    expect(area).toBeCloseTo(3, 6);
+    // the edge is straight on x = 1.5: the only new vertices are on it, and they carry both joints at half weight
+    const xs = new Set(Array.from({ length: P.getCount() }, (_, i) => +at(i)[0]!.toFixed(4)));
+    expect([...xs].sort()).toEqual([0, 1, 1.5, 2, 3]);
+    const J = p.getAttribute('JOINTS_0')!;
+    const W = p.getAttribute('WEIGHTS_0')!;
+    const cut = Array.from({ length: P.getCount() }, (_, i) => i).filter((i) => at(i)[0] === 1.5);
+    expect(cut.length).toBeGreaterThanOrEqual(4); // two crossing vertices, one copy per side
+    for (const i of cut) {
+      const ws = W.getElement(i, [] as number[]);
+      const w = new Map(J.getElement(i, [] as number[]).map((j, k) => [j, ws[k]!] as const).filter(([, x]) => x > 0));
+      expect(w.get(0)).toBeCloseTo(0.5, 5);
+      expect(w.get(1)).toBeCloseTo(0.5, 5);
+      expect(p.getAttribute('NORMAL')!.getElement(i, [] as number[])).toEqual([0, 0, 1]);
+    }
+  });
+
+  it('where three regions meet, cuts all three edges and keeps the mesh watertight: no T-junctions (P10-36)', () => {
+    const doc = new Document();
+    const { buffer, scene, skin, rootJ } = makeRig(doc, ['Root', 'Head'], 1);
+    const arm = doc.createNode('Arm');
+    rootJ.addChild(arm);
+    skin.addJoint(arm);
+    // one triangle with a corner on each joint, so each corner is its own region
+    const acc = (type: 'VEC3' | 'VEC4', arr: Float32Array | Uint16Array) => doc.createAccessor().setType(type).setArray(arr).setBuffer(buffer);
+    const prim = doc
+      .createPrimitive()
+      .setAttribute('POSITION', acc('VEC3', new Float32Array([0, 0, 0, 2, 0, 0, 0, 2, 0])))
+      .setAttribute('JOINTS_0', acc('VEC4', new Uint16Array([0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0])))
+      .setAttribute('WEIGHTS_0', acc('VEC4', new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0])))
+      .setIndices(doc.createAccessor().setType('SCALAR').setArray(new Uint16Array([0, 1, 2])).setBuffer(buffer))
+      .setMaterial(doc.createMaterial('Body'));
+    scene.addChild(doc.createNode('T').setMesh(doc.createMesh().addPrimitive(prim)).setSkin(skin));
+    bakeTextureRegions(doc, { a: '#ff0000', b: '#00ff00', c: '#0000ff' }, { clothes: { material: /Body/, joints: [[/^Root$/, 'a'], [/^Head$/, 'b'], [/^Arm$/, 'c']] } });
+    const p = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
+    const P = p.getAttribute('POSITION')!;
+    const I = p.getIndices()!;
+    const at = (i: number) => P.getElement(i, [] as number[]).map((v) => +v.toFixed(5));
+    const edges = new Map<string, number>();
+    let area = 0;
+    for (let t = 0; t < I.getCount(); t += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => at(I.getScalar(t + k)));
+      for (const [u, v] of [[a, b], [b, c], [c, a]] as const) {
+        const k = [u!.join(','), v!.join(',')].sort().join('|');
+        edges.set(k, (edges.get(k) ?? 0) + 1);
+      }
+      area += ((b![0]! - a![0]!) * (c![1]! - a![1]!) - (c![0]! - a![0]!) * (b![1]! - a![1]!)) / 2;
+    }
+    expect(I.getCount() / 3).toBe(4); // a triangle in each corner and one in the middle
+    expect(area).toBeCloseTo(2, 4); // all counter-clockwise like the source, and nothing lost
+    // an edge is either on the outline (once) or shared by two triangles (twice): never three, and every shared one is whole
+    expect([...edges.values()].filter((n) => n === 2)).toHaveLength(3);
+    expect([...edges.values()].filter((n) => n === 1)).toHaveLength(6);
+  });
+
   it('attaches a skinned part to a bone of the body: same place relative to the bone, all weight on it', () => {
     const body = new Document();
     makeRig(body, ['root', 'Head'], 1.5);
@@ -540,6 +638,69 @@ describe('human pipeline (P10-01)', () => {
       }
     }
   });
+
+  it('the committed humans have a smooth neckline and shirt hem: no sawtooth where skin or trousers meet the shirt (P10-36)', async () => {
+    const nodeIO = await io();
+    /** The shirt's boundary with `other` ('skin' or 'other' = trousers) inside a box, as a polyline: its vertices' turning angles. */
+    const turns = async (id: string, y: [number, number], maxAbsX: number, other: 'skin' | 'other') => {
+      const doc = await nodeIO.read(join(root, 'client/public/assets/characters', `${id}.glb`));
+      await doc.transform(dequantize());
+      // positions are quantized into [-1, 1] and the skin's matrices undo that: skin a bind-pose vertex through joint 0
+      const skin = doc.getRoot().listSkins()[0]!;
+      const joint = [...skin.listJoints()[0]!.getWorldMatrix()];
+      const ibm = skin.getInverseBindMatrices()!.getElement(0, [] as number[]);
+      const M = new Array<number>(16).fill(0);
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) M[c * 4 + r]! += joint[k * 4 + r]! * ibm[c * 4 + k]!;
+      const prim = doc.getRoot().listMeshes()[0]!.listPrimitives()[0]!;
+      const P = prim.getAttribute('POSITION')!;
+      const [T, S, I] = [prim.getAttribute('_TINT')!, prim.getAttribute('_SKIN')!, prim.getIndices()!];
+      const key = (v: number[]) => v.map((c) => c.toFixed(4)).join(',');
+      const at = (i: number) => {
+        const p = P.getElement(i, [] as number[]);
+        return [0, 1, 2].map((r) => M[r]! * p[0]! + M[4 + r]! * p[1]! + M[8 + r]! * p[2]! + M[12 + r]!);
+      };
+      const sides = new Map<string, Set<string>>();
+      const where = new Map<string, number[]>();
+      for (let t = 0; t < I.getCount(); t += 3) {
+        const v = [0, 1, 2].map((k) => I.getScalar(t + k));
+        const region = T.getScalar(v[0]!) > 0.5 ? 'top' : S.getScalar(v[0]!) > 0.5 ? 'skin' : 'other';
+        for (let k = 0; k < 3; k++) {
+          const [pa, pb] = [at(v[k]!), at(v[(k + 1) % 3]!)];
+          where.set(key(pa), pa).set(key(pb), pb);
+          const e = [key(pa), key(pb)].sort().join('|');
+          (sides.get(e) ?? sides.set(e, new Set()).get(e)!).add(region);
+        }
+      }
+      const next = new Map<string, string[]>();
+      let edges = 0;
+      for (const [e, regions] of sides) {
+        if (!regions.has('top') || !regions.has(other)) continue;
+        const [a, b] = e.split('|') as [string, string];
+        const pa = where.get(a)!;
+        if (pa[1]! < y[0] || pa[1]! > y[1] || Math.abs(pa[0]!) > maxAbsX) continue;
+        edges++;
+        for (const [p, q] of [[a, b], [b, a]] as const) (next.get(p) ?? next.set(p, []).get(p)!).push(q);
+      }
+      let sharpest = 0;
+      for (const [v, ns] of next) {
+        if (ns.length !== 2) continue;
+        const o = where.get(v)!;
+        const [u, w] = ns.map((n) => where.get(n)!.map((c, i) => c - o[i]!));
+        const cos = (u![0]! * w![0]! + u![1]! * w![1]! + u![2]! * w![2]!) / (Math.hypot(...u!) * Math.hypot(...w!));
+        sharpest = Math.max(sharpest, 180 - (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI);
+      }
+      return { edges, sharpest };
+    };
+    for (const id of HUMAN_MODELS) {
+      const neck = await turns(id, id.startsWith('human-m') ? [1.42, 1.62] : [1.38, 1.58], 0.2, 'skin');
+      const hem = await turns(id, [0.95, 1.2], 0.3, 'other');
+      // the loops are there, and no corner turns by more than 75 degrees (the sawtooth turned by up to 147 and 144)
+      expect(neck.edges, `${id}: neckline`).toBeGreaterThanOrEqual(12);
+      expect(hem.edges, `${id}: hem`).toBeGreaterThanOrEqual(12);
+      expect(neck.sharpest, `${id}: neckline`).toBeLessThan(75);
+      expect(hem.sharpest, `${id}: hem`).toBeLessThan(75);
+    }
+  }, 90_000); // reads and decodes fourteen GLBs; the whole suite runs on loaded machines
 
   it('every human has a _BLINK mask on its eyes only: some vertices at 1, the rest at 0, and none shared with the hair or skin (P10-28)', async () => {
     const nodeIO = await io();
